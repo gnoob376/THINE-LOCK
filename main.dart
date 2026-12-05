@@ -5,8 +5,8 @@ import 'package:intl/intl.dart';
 
 // Firebase Console থেকে Web API Key ও Project ID নিয়ে এখানে বসাও।
 // খালি থাকলে অ্যাপ Demo mode-এ চলবে; বাস্তব Login/Cloud save হবে না।
-const String firebaseApiKey = 'PASTE_FIREBASE_WEB_API_KEY_HERE';
-const String firebaseProjectId = 'PASTE_FIREBASE_PROJECT_ID_HERE';
+const String firebaseApiKey = 'AIzaSyC4nFByaSeoSIjyUH7Y18ou6ZmBGx9kW68';
+const String firebaseProjectId =     'thine-lock';
 
 void main() => runApp(const ThineLockApp());
 
