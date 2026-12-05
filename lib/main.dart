@@ -407,36 +407,121 @@ class _DashboardPageState extends State<DashboardPage> {
     }).toList();
   }
 
-  Future<void> addCustomer() async {
-    final name = TextEditingController();
-    final phone = TextEditingController();
-    final device = TextEditingController();
-    final price = TextEditingController();
-    final down = TextEditingController();
-    final monthly = TextEditingController();
+  
+Future<void> addCustomer() async {
+  final name = TextEditingController();
+  final phone = TextEditingController();
+  final nid = TextEditingController();
+  final birthDate = TextEditingController();
+  final father = TextEditingController();
+  final mother = TextEditingController();
+  final currentAddress = TextEditingController();
+  final permanentAddress = TextEditingController();
+  final income = TextEditingController();
 
-    DateTime dueDate = DateTime.now().add(
-      const Duration(days: 30),
-    );
+  final nomineeName = TextEditingController();
+  final nomineePhone = TextEditingController();
+  final nomineeNid = TextEditingController();
+  final nomineeRelation = TextEditingController();
+  final nomineeCurrentAddress = TextEditingController();
+  final nomineePermanentAddress = TextEditingController();
 
-    await showDialog(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, refreshDialog) {
-            return AlertDialog(
-              title: const Text('Create Application'),
-              content: SingleChildScrollView(
+  final device = TextEditingController();
+  final price = TextEditingController();
+  final down = TextEditingController();
+  final monthly = TextEditingController();
+
+  DateTime dueDate = DateTime.now().add(
+    const Duration(days: 30),
+  );
+
+  await showDialog(
+    context: context,
+    builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (context, refreshDialog) {
+          return AlertDialog(
+            title: const Text('Customer Application'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _input(name, 'Customer Name'),
-                    _input(phone, 'Phone Number'),
+                    const Text(
+                      '1. Customer Personal Information',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF14233F),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+
+                    _input(name, 'Customer Full Name'),
+                    _input(phone, 'Phone Number', number: true),
+                    _input(nid, 'NID Number', number: true),
+                    _input(birthDate, 'Date of Birth (DD-MM-YYYY)'),
+                    _input(father, 'Father Name'),
+                    _input(mother, 'Mother Name'),
+
+                    const Divider(height: 28),
+
+                    const Text(
+                      '2. Address & Income',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF14233F),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+
+                    _input(currentAddress, 'Current Address'),
+                    _input(permanentAddress, 'Permanent Address'),
+                    _input(income, 'Monthly Income', number: true),
+
+                    const Divider(height: 28),
+
+                    const Text(
+                      '3. Nominee Information',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF14233F),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+
+                    _input(nomineeName, 'Nominee Full Name'),
+                    _input(nomineePhone, 'Nominee Phone', number: true),
+                    _input(nomineeNid, 'Nominee NID Number', number: true),
+                    _input(nomineeRelation, 'Relation with Customer'),
+                    _input(
+                      nomineeCurrentAddress,
+                      'Nominee Current Address',
+                    ),
+                    _input(
+                      nomineePermanentAddress,
+                      'Nominee Permanent Address',
+                    ),
+
+                    const Divider(height: 28),
+
+                    const Text(
+                      '4. Device & Installment Information',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF14233F),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+
                     _input(device, 'Device / Model'),
                     _input(price, 'Total Price', number: true),
                     _input(down, 'Down Payment', number: true),
                     _input(monthly, 'Monthly Installment', number: true),
+
                     const SizedBox(height: 12),
+
                     OutlinedButton.icon(
                       onPressed: () async {
                         final picked = await showDatePicker(
@@ -445,6 +530,7 @@ class _DashboardPageState extends State<DashboardPage> {
                           firstDate: DateTime(2024),
                           lastDate: DateTime(2100),
                         );
+
                         if (picked != null) {
                           refreshDialog(() => dueDate = picked);
                         }
@@ -457,133 +543,99 @@ class _DashboardPageState extends State<DashboardPage> {
                   ],
                 ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: navy,
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: () async {
-                    if (name.text.trim().isEmpty ||
-                        phone.text.trim().isEmpty ||
-                        device.text.trim().isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Please fill required fields'),
-                        ),
-                      );
-                      return;
-                    }
-
-                    final p = double.tryParse(price.text) ?? 0;
-                    final d = double.tryParse(down.text) ?? 0;
-                    final m = double.tryParse(monthly.text) ?? 0;
-
-                    if (p <= 0 || d < 0 || d > p || m < 0) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Please check the amount values'),
-                        ),
-                      );
-                      return;
-                    }
-
-                    try {
-                      await FirebaseService.addCustomer(
-                        Customer(
-                          name: name.text.trim(),
-                          phone: phone.text.trim(),
-                          device: device.text.trim(),
-                          price: p,
-                          downPayment: d,
-                          monthly: m,
-                          nextDue: dueDate,
-                        ),
-                      );
-
-                      if (!mounted) return;
-                      Navigator.pop(dialogContext);
-                      await loadCustomers();
-
-                      ScaffoldMessenger.of(this.context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Application saved successfully'),
-                        ),
-                      );
-                    } catch (e) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Save failed: $e')),
-                      );
-                    }
-                  },
-                  child: const Text('Save Application'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _input(
-    TextEditingController controller,
-    String label, {
-    bool number = false,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
-        controller: controller,
-        keyboardType: number
-            ? const TextInputType.numberWithOptions(decimal: true)
-            : TextInputType.text,
-        decoration: InputDecoration(
-          labelText: label,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget metricCard(String title, String value, IconData icon) {
-    return Card(
-      elevation: 1,
-      color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: gold, size: 25),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: const TextStyle(
-                color: Colors.black54,
-                fontSize: 12,
-              ),
             ),
-            const SizedBox(height: 5),
-            Text(
-              value,
-              style: const TextStyle(
-                color: navy,
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancel'),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: navy,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () async {
+                  if (name.text.trim().isEmpty ||
+                      phone.text.trim().isEmpty ||
+                      device.text.trim().isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Please fill required fields'),
+                      ),
+                    );
+                    return;
+                  }
+
+                  final p = double.tryParse(price.text) ?? 0;
+                  final d = double.tryParse(down.text) ?? 0;
+                  final m = double.tryParse(monthly.text) ?? 0;
+
+                  if (p <= 0 || d < 0 || d > p || m < 0) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Please check the amount values'),
+                      ),
+                    );
+                    return;
+                  }
+
+                  try {
+                    await FirebaseService.addCustomer(
+                      Customer(
+                        name: name.text.trim(),
+                        phone: phone.text.trim(),
+                        device: device.text.trim(),
+                        price: p,
+                        downPayment: d,
+                        monthly: m,
+                        nextDue: dueDate,
+
+                        nidNumber: nid.text.trim(),
+                        birthDate: birthDate.text.trim(),
+                        fatherName: father.text.trim(),
+                        motherName: mother.text.trim(),
+                        currentAddress: currentAddress.text.trim(),
+                        permanentAddress: permanentAddress.text.trim(),
+                        monthlyIncome: income.text.trim(),
+
+                        nomineeName: nomineeName.text.trim(),
+                        nomineePhone: nomineePhone.text.trim(),
+                        nomineeNid: nomineeNid.text.trim(),
+                        nomineeRelation: nomineeRelation.text.trim(),
+                        nomineeCurrentAddress:
+                            nomineeCurrentAddress.text.trim(),
+                        nomineePermanentAddress:
+                            nomineePermanentAddress.text.trim(),
+                      ),
+                    );
+
+                    if (!mounted) return;
+
+                    Navigator.pop(dialogContext);
+                    await loadCustomers();
+
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Application saved successfully'),
+                      ),
+                    );
+                  } catch (e) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Save failed: $e')),
+                    );
+                  }
+                },
+                child: const Text('Save Application'),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+}
+
+
 
 Widget customerTile(Customer c) {
   return Card(
