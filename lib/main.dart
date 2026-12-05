@@ -64,71 +64,107 @@ class FirebaseService {
     email = data['email'];
   }
 
-  static Future<List<Customer>> getCustomers() async {
-    final url = Uri.parse(
-      'https://firestore.googleapis.com/v1/projects/'
-      '$firebaseProjectId/databases/(default)/documents/customers',
-    );
+static Future<List<Customer>> getCustomers() async {
+  final url = Uri.parse(
+    'https://firestore.googleapis.com/v1/projects/'
+    '$firebaseProjectId/databases/(default)/documents/customers',
+  );
 
-    final response = await http.get(url, headers: {
-      'Authorization': 'Bearer $token',
-    });
+  final response = await http.get(url, headers: {
+    'Authorization': 'Bearer $token',
+  });
 
-    if (response.statusCode != 200) {
-      throw Exception('Customer data load failed: ${response.body}');
-    }
-
-    final data = jsonDecode(response.body);
-    final documents = data['documents'] as List? ?? [];
-
-    return documents.map((doc) {
-      final fields = doc['fields'] as Map<String, dynamic>;
-      String value(String key) =>
-          fields[key]?['stringValue']?.toString() ?? '';
-
-      return Customer(
-        id: doc['name'].toString().split('/').last,
-        name: value('name'),
-        phone: value('phone'),
-        device: value('device'),
-        price: double.tryParse(value('price')) ?? 0,
-        downPayment: double.tryParse(value('downPayment')) ?? 0,
-        monthly: double.tryParse(value('monthly')) ?? 0,
-        nextDue: DateTime.tryParse(value('nextDue')) ?? DateTime.now(),
-      );
-    }).toList();
+  if (response.statusCode != 200) {
+    throw Exception('Customer data load failed: ${response.body}');
   }
 
-  static Future<void> addCustomer(Customer c) async {
-    final url = Uri.parse(
-      'https://firestore.googleapis.com/v1/projects/'
-      '$firebaseProjectId/databases/(default)/documents/customers',
-    );
+  final data = jsonDecode(response.body);
+  final documents = data['documents'] as List? ?? [];
 
-    final response = await http.post(
-      url,
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({
-        'fields': {
-          'name': {'stringValue': c.name},
-          'phone': {'stringValue': c.phone},
-          'device': {'stringValue': c.device},
-          'price': {'stringValue': c.price.toString()},
-          'downPayment': {'stringValue': c.downPayment.toString()},
-          'monthly': {'stringValue': c.monthly.toString()},
-          'nextDue': {'stringValue': c.nextDue.toIso8601String()},
-        }
-      }),
-    );
+  return documents.map((doc) {
+    final fields = doc['fields'] as Map<String, dynamic>;
 
-    if (response.statusCode != 200) {
-      throw Exception('Save failed: ${response.body}');
-    }
+    String value(String key) =>
+        fields[key]?['stringValue']?.toString() ?? '';
+
+    return Customer(
+      id: doc['name'].toString().split('/').last,
+      name: value('name'),
+      phone: value('phone'),
+      device: value('device'),
+      price: double.tryParse(value('price')) ?? 0,
+      downPayment: double.tryParse(value('downPayment')) ?? 0,
+      monthly: double.tryParse(value('monthly')) ?? 0,
+      nextDue: DateTime.tryParse(value('nextDue')) ?? DateTime.now(),
+
+      nidNumber: value('nidNumber'),
+      birthDate: value('birthDate'),
+      fatherName: value('fatherName'),
+      motherName: value('motherName'),
+      currentAddress: value('currentAddress'),
+      permanentAddress: value('permanentAddress'),
+      monthlyIncome: value('monthlyIncome'),
+
+      nomineeName: value('nomineeName'),
+      nomineePhone: value('nomineePhone'),
+      nomineeNid: value('nomineeNid'),
+      nomineeRelation: value('nomineeRelation'),
+      nomineeCurrentAddress: value('nomineeCurrentAddress'),
+      nomineePermanentAddress: value('nomineePermanentAddress'),
+    );
+  }).toList();
+}
+
+static Future<void> addCustomer(Customer c) async {
+  final url = Uri.parse(
+    'https://firestore.googleapis.com/v1/projects/'
+    '$firebaseProjectId/databases/(default)/documents/customers',
+  );
+
+  final response = await http.post(
+    url,
+    headers: {
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+    },
+    body: jsonEncode({
+      'fields': {
+        'name': {'stringValue': c.name},
+        'phone': {'stringValue': c.phone},
+        'device': {'stringValue': c.device},
+        'price': {'stringValue': c.price.toString()},
+        'downPayment': {'stringValue': c.downPayment.toString()},
+        'monthly': {'stringValue': c.monthly.toString()},
+        'nextDue': {'stringValue': c.nextDue.toIso8601String()},
+
+        'nidNumber': {'stringValue': c.nidNumber},
+        'birthDate': {'stringValue': c.birthDate},
+        'fatherName': {'stringValue': c.fatherName},
+        'motherName': {'stringValue': c.motherName},
+        'currentAddress': {'stringValue': c.currentAddress},
+        'permanentAddress': {'stringValue': c.permanentAddress},
+        'monthlyIncome': {'stringValue': c.monthlyIncome},
+
+        'nomineeName': {'stringValue': c.nomineeName},
+        'nomineePhone': {'stringValue': c.nomineePhone},
+        'nomineeNid': {'stringValue': c.nomineeNid},
+        'nomineeRelation': {'stringValue': c.nomineeRelation},
+        'nomineeCurrentAddress': {
+          'stringValue': c.nomineeCurrentAddress
+        },
+        'nomineePermanentAddress': {
+          'stringValue': c.nomineePermanentAddress
+        },
+      }
+    }),
+  );
+
+  if (response.statusCode != 200) {
+    throw Exception('Save failed: ${response.body}');
   }
 }
+
+  
 
 class Customer {
   Customer({
