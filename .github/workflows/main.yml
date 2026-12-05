@@ -1,29 +1,57 @@
+
 name: Build THINE LOCK V2 APK
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify Version 2 source
+        run: |
+          echo "Current branch:"
+          git branch --show-current
+          echo "Latest commit:"
+          git log -1 --oneline
+          test -f lib/main.dart
+          grep -q "home: const LoginPage()" lib/main.dart
+          grep -q "Admin Login" lib/main.dart
+          echo "Version 2 Login source verified."
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+
       - name: Generate Android project
         run: flutter create --platforms=android .
+
       - name: Install packages
         run: flutter pub get
+
+      - name: Clean previous build
+        run: flutter clean
+
       - name: Build release APK
         run: flutter build apk --release
-      - uses: actions/upload-artifact@v4
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: THINE-LOCK-V2-APK
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
