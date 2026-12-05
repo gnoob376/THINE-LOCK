@@ -518,34 +518,108 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget customerTile(Customer c) {
-    return Card(
-      color: Colors.white,
-      margin: const EdgeInsets.only(bottom: 9),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: navy,
-          child: Text(
-            c.name.isNotEmpty ? c.name[0].toUpperCase() : '?',
-            style: const TextStyle(color: Colors.white),
-          ),
-        ),
-        title: Text(
-          c.name,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Text('${c.phone}\n${c.device}'),
-        isThreeLine: true,
-        trailing: Text(
-          money.format(c.balance),
-          style: const TextStyle(
-            color: Colors.redAccent,
-            fontWeight: FontWeight.bold,
-          ),
+Widget customerTile(Customer c) {
+  return Card(
+    color: Colors.white,
+    margin: const EdgeInsets.only(bottom: 9),
+    child: ListTile(
+      onTap: () => customerDetails(c),
+      leading: CircleAvatar(
+        backgroundColor: navy,
+        child: Text(
+          c.name.isNotEmpty ? c.name[0].toUpperCase() : '?',
+          style: const TextStyle(color: Colors.white),
         ),
       ),
-    );
-  }
+      title: Text(
+        c.name,
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+      subtitle: Text('${c.phone}\n${c.device}'),
+      isThreeLine: true,
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Text(
+            'DUE',
+            style: TextStyle(fontSize: 10, color: Colors.redAccent),
+          ),
+          Text(
+            money.format(c.balance),
+            style: const TextStyle(
+              color: Colors.redAccent,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+void customerDetails(Customer c) {
+  showDialog(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: const Text('Customer Details'),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              detailRow('Customer Name', c.name),
+              detailRow('Phone Number', c.phone),
+              detailRow('Device Model', c.device),
+              const Divider(),
+              detailRow('Total Price', money.format(c.price)),
+              detailRow('Down Payment', money.format(c.downPayment)),
+              detailRow('Outstanding', money.format(c.balance)),
+              detailRow('Monthly Installment', money.format(c.monthly)),
+              detailRow(
+                'Next Due Date',
+                DateFormat('dd MMM yyyy').format(c.nextDue),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+Widget detailRow(String title, String value) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 7),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(color: Colors.black54),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+  
 
   Widget homePage() {
     return RefreshIndicator(
