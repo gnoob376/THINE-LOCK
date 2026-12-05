@@ -1,7 +1,16 @@
+
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
-void main() => runApp(const ThineLockApp());
+// Firebase Console-এর Web API Key এখানে বসাও
+const String firebaseApiKey = 'AIzaSyC4nFByaSeoSIjyUH7Y18ou6ZmBGx9kW68';
+const String firebaseProjectId = 'thine-lock';
+
+void main() {
+  runApp(const ThineLockApp());
+}
 
 class ThineLockApp extends StatelessWidget {
   const ThineLockApp({super.key});
@@ -19,19 +28,111 @@ class ThineLockApp extends StatelessWidget {
         appBarTheme: const AppBarTheme(
           backgroundColor: navy,
           foregroundColor: Colors.white,
-          centerTitle: false,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
-      home: const DashboardPage(),
+      home: const LoginPage(),
     );
+  }
+}
+
+class FirebaseService {
+  static String? token;
+  static String? email;
+
+  static Future<void> login(String user, String password) async {
+    final url = Uri.parse(
+      'https://identitytoolkit.googleapis.com/v1/'
+      'accounts:signInWithPassword?key=$firebaseApiKey',
+    );
+
+    final response = await http.post(
+      url,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'email': user.trim(),
+        'password': password,
+        'returnSecureToken': true,
+      }),
+    );
+
+    final data = jsonDecode(response.body);
+    if (response.statusCode != 200) {
+      throw Exception(data['error']?['message'] ?? 'Login failed');
+    }
+
+    token = data['idToken'];
+    email = data['email'];
+  }
+
+  static Future<List<Customer>> getCustomers() async {
+    final url = Uri.parse(
+      'https://firestore.googleapis.com/v1/projects/'
+      '$firebaseProjectId/databases/(default)/documents/customers',
+    );
+
+    final response = await http.get(url, headers: {
+      'Authorization': 'Bearer $token',
+    });
+
+    if (response.statusCode != 200) {
+      throw Exception('Customer data load failed: ${response.body}');
+    }
+
+    final data = jsonDecode(response.body);
+    final documents = data['documents'] as List? ?? [];
+
+    return documents.map((doc) {
+      final fields = doc['fields'] as Map<String, dynamic>;
+      String value(String key) =>
+          fields[key]?['stringValue']?.toString() ?? '';
+
+      return Customer(
+        id: doc['name'].toString().split('/').last,
+        name: value('name'),
+        phone: value('phone'),
+        device: value('device'),
+        price: double.tryParse(value('price')) ?? 0,
+        downPayment: double.tryParse(value('downPayment')) ?? 0,
+        monthly: double.tryParse(value('monthly')) ?? 0,
+        nextDue: DateTime.tryParse(value('nextDue')) ?? DateTime.now(),
+      );
+    }).toList();
+  }
+
+  static Future<void> addCustomer(Customer c) async {
+    final url = Uri.parse(
+      'https://firestore.googleapis.com/v1/projects/'
+      '$firebaseProjectId/databases/(default)/documents/customers',
+    );
+
+    final response = await http.post(
+      url,
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'fields': {
+          'name': {'stringValue': c.name},
+          'phone': {'stringValue': c.phone},
+          'device': {'stringValue': c.device},
+          'price': {'stringValue': c.price.toString()},
+          'downPayment': {'stringValue': c.downPayment.toString()},
+          'monthly': {'stringValue': c.monthly.toString()},
+          'nextDue': {'stringValue': c.nextDue.toIso8601String()},
+        }
+      }),
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception('Save failed: ${response.body}');
+    }
   }
 }
 
 class Customer {
   Customer({
+    this.id = '',
     required this.name,
     required this.phone,
     required this.device,
@@ -41,15 +142,136 @@ class Customer {
     required this.nextDue,
   });
 
+  final String id;
   final String name;
   final String phone;
   final String device;
   final double price;
   final double downPayment;
   final double monthly;
-  DateTime nextDue;
+  final DateTime nextDue;
 
-  double get balance => (price - downPayment).clamp(0, double.infinity);
+  double get balance => (price - downPayment).clamp(0, double.infinity).toDouble();
+}
+
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final email = TextEditingController();
+  final password = TextEditingController();
+  bool loading = false;
+  bool hidePassword = true;
+
+  Future<void> signIn() async {
+    if (email.text.trim().isEmpty || password.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Email ও Password দিন')),
+      );
+      return;
+    }
+
+    setState(() => loading = true);
+    try {
+      if (firebaseApiKey == 'PASTE_YOUR_FIREBASE_API_KEY_HERE') {
+        throw Exception('আগে Firebase API Key কোডে বসান');
+      }
+
+      await FirebaseService.login(email.text, password.text);
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const DashboardPage()),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                children: [
+                  const Icon(Icons.lock_person, size: 75, color: Color(0xFF14233F)),
+                  const SizedBox(height: 15),
+                  const Text(
+                    'THINE LOCK',
+                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                  ),
+                  const Text('Admin Login', style: TextStyle(color: Colors.black54)),
+                  const SizedBox(height: 35),
+                  TextField(
+                    controller: email,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'Admin Email',
+                      prefixIcon: Icon(Icons.email_outlined),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                  TextField(
+                    controller: password,
+                    obscureText: hidePassword,
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      border: const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        onPressed: () => setState(() => hidePassword = !hidePassword),
+                        icon: Icon(hidePassword ? Icons.visibility : Icons.visibility_off),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: FilledButton(
+                      onPressed: loading ? null : signIn,
+                      child: loading
+                          ? const CircularProgressIndicator(color: Colors.white)
+                          : const Text('LOGIN', style: TextStyle(fontSize: 16)),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Authorized Admin Only',
+                    style: TextStyle(color: Colors.black45),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class DashboardPage extends StatefulWidget {
@@ -60,35 +282,41 @@ class DashboardPage extends StatefulWidget {
 }
 
 class _DashboardPageState extends State<DashboardPage> {
-  final _money = NumberFormat.currency(locale: 'en_BD', symbol: '৳', decimalDigits: 0);
-  final List<Customer> _customers = [
-    Customer(
-      name: 'Rahim Uddin',
-      phone: '017XXXXXXXX',
-      device: 'HONOR X7d',
-      price: 23999,
-      downPayment: 8000,
-      monthly: 2000,
-      nextDue: DateTime.now().add(const Duration(days: 5)),
-    ),
-    Customer(
-      name: 'Karim Ahmed',
-      phone: '018XXXXXXXX',
-      device: 'Samsung Galaxy A series',
-      price: 28999,
-      downPayment: 10000,
-      monthly: 2100,
-      nextDue: DateTime.now().subtract(const Duration(days: 2)),
-    ),
-  ];
+  final money = NumberFormat.currency(
+    locale: 'en_BD',
+    symbol: '৳',
+    decimalDigits: 0,
+  );
 
-  double get _totalSales => _customers.fold(0, (s, c) => s + c.price);
-  double get _totalOutstanding => _customers.fold(0, (s, c) => s + c.balance);
-  int get _overdue => _customers.where((c) => c.nextDue.isBefore(DateTime.now())).length;
+  List<Customer> customers = [];
+  bool loading = true;
+  String? error;
 
-  String _date(DateTime d) => DateFormat('dd MMM yyyy').format(d);
+  @override
+  void initState() {
+    super.initState();
+    loadCustomers();
+  }
 
-  Future<void> _addCustomer() async {
+  Future<void> loadCustomers() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final result = await FirebaseService.getCustomers();
+      if (mounted) setState(() => customers = result);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  double get totalSales => customers.fold(0, (s, c) => s + c.price);
+  double get outstanding => customers.fold(0, (s, c) => s + c.balance);
+
+  Future<void> addCustomer() async {
     final formKey = GlobalKey<FormState>();
     final name = TextEditingController();
     final phone = TextEditingController();
@@ -102,7 +330,7 @@ class _DashboardPageState extends State<DashboardPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('নতুন কাস্টমার / New Customer'),
+          title: const Text('নতুন কাস্টমার'),
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
@@ -111,22 +339,15 @@ class _DashboardPageState extends State<DashboardPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _field(name, 'কাস্টমারের নাম / Customer name'),
-                    const SizedBox(height: 10),
-                    _field(phone, 'মোবাইল নম্বর / Phone', keyboard: TextInputType.phone),
-                    const SizedBox(height: 10),
-                    _field(device, 'ফোনের মডেল / Device model'),
-                    const SizedBox(height: 10),
-                    _field(price, 'বিক্রয় মূল্য / Selling price', keyboard: TextInputType.number),
-                    const SizedBox(height: 10),
-                    _field(down, 'ডাউন পেমেন্ট / Down payment', keyboard: TextInputType.number),
-                    const SizedBox(height: 10),
-                    _field(monthly, 'মাসিক কিস্তি / Monthly installment', keyboard: TextInputType.number),
-                    const SizedBox(height: 12),
+                    field(name, 'কাস্টমারের নাম'),
+                    field(phone, 'মোবাইল নম্বর', keyboard: TextInputType.phone),
+                    field(device, 'ফোনের মডেল'),
+                    field(price, 'বিক্রয় মূল্য', keyboard: TextInputType.number),
+                    field(down, 'ডাউন পেমেন্ট', keyboard: TextInputType.number),
+                    field(monthly, 'মাসিক কিস্তি', keyboard: TextInputType.number),
                     ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('প্রথম কিস্তির তারিখ / First due date'),
-                      subtitle: Text(_date(due)),
+                      title: const Text('প্রথম কিস্তির তারিখ'),
+                      subtitle: Text(DateFormat('dd MMM yyyy').format(due)),
                       trailing: const Icon(Icons.calendar_month),
                       onTap: () async {
                         final picked = await showDatePicker(
@@ -144,16 +365,19 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বাতিল / Cancel')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('বাতিল'),
+            ),
             FilledButton(
               onPressed: () {
                 if (!formKey.currentState!.validate()) return;
-                final p = double.tryParse(price.text.trim()) ?? 0;
-                final d = double.tryParse(down.text.trim()) ?? 0;
-                final m = double.tryParse(monthly.text.trim()) ?? 0;
+                final p = double.tryParse(price.text) ?? 0;
+                final d = double.tryParse(down.text) ?? 0;
+                final m = double.tryParse(monthly.text) ?? 0;
                 if (p <= 0 || d < 0 || d >= p || m <= 0) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('মূল্য, ডাউন পেমেন্ট ও কিস্তির পরিমাণ যাচাই করুন।')),
+                    const SnackBar(content: Text('টাকার পরিমাণ সঠিক নয়')),
                   );
                   return;
                 }
@@ -167,42 +391,65 @@ class _DashboardPageState extends State<DashboardPage> {
                   nextDue: due,
                 ));
               },
-              child: const Text('সেভ করুন / Save'),
+              child: const Text('সেভ করুন'),
             ),
           ],
         ),
       ),
     );
 
-    if (result != null) setState(() => _customers.insert(0, result));
+    name.dispose();
+    phone.dispose();
+    device.dispose();
+    price.dispose();
+    down.dispose();
+    monthly.dispose();
+
+    if (result == null) return;
+
+    try {
+      await FirebaseService.addCustomer(result);
+      await loadCustomers();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('কাস্টমার সেভ হয়েছে')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('সেভ হয়নি: $e')),
+        );
+      }
+    }
   }
 
-  Widget _field(TextEditingController c, String label, {TextInputType keyboard = TextInputType.text}) {
-    return TextFormField(
-      controller: c,
-      keyboardType: keyboard,
-      decoration: InputDecoration(labelText: label),
-      validator: (v) => (v == null || v.trim().isEmpty) ? 'এই তথ্যটি প্রয়োজন / Required' : null,
+  Widget field(
+    TextEditingController controller,
+    String label, {
+    TextInputType keyboard = TextInputType.text,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextFormField(
+        controller: controller,
+        keyboardType: keyboard,
+        decoration: InputDecoration(labelText: label),
+        validator: (v) =>
+            v == null || v.trim().isEmpty ? 'এই তথ্যটি প্রয়োজন' : null,
+      ),
     );
   }
 
-  Widget _stat(String title, String value, IconData icon, Color color) {
+  Widget stat(String title, String value, IconData icon) {
     return Card(
       elevation: 0,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            CircleAvatar(backgroundColor: color.withOpacity(.12), child: Icon(icon, color: color)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(color: Colors.black54, fontSize: 12)),
-                const SizedBox(height: 5),
-                Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-              ]),
-            ),
-          ],
+      child: ListTile(
+        leading: Icon(icon, color: const Color(0xFF14233F)),
+        title: Text(title, style: const TextStyle(fontSize: 12)),
+        subtitle: Text(
+          value,
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
         ),
       ),
     );
@@ -212,129 +459,81 @@ class _DashboardPageState extends State<DashboardPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('THINE LOCK', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1)),
-          Text('Device Financing Admin', style: TextStyle(fontSize: 11, color: Colors.white70)),
-        ]),
+        title: const Text('THINE LOCK Admin'),
         actions: [
           IconButton(
-            tooltip: 'Refresh',
-            onPressed: () => setState(() {}),
+            onPressed: loadCustomers,
             icon: const Icon(Icons.refresh),
           ),
-          const Padding(
-            padding: EdgeInsets.only(right: 14),
-            child: CircleAvatar(
-              backgroundColor: Colors.white24,
-              child: Icon(Icons.person, color: Colors.white),
-            ),
+          IconButton(
+            onPressed: () {
+              FirebaseService.token = null;
+              FirebaseService.email = null;
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginPage()),
+                (_) => false,
+              );
+            },
+            icon: const Icon(Icons.logout),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addCustomer,
+        onPressed: addCustomer,
         icon: const Icon(Icons.add),
-        label: const Text('নতুন বিক্রি / New Sale'),
+        label: const Text('নতুন কাস্টমার'),
       ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 90),
-          children: [
-            const Text('স্বাগতম / Welcome', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            const Text('THINE ENTERPRISE • Bandar Bazar, Sylhet', style: TextStyle(color: Colors.black54)),
-            const SizedBox(height: 18),
-            LayoutBuilder(builder: (context, constraints) {
-              final wide = constraints.maxWidth > 520;
-              final cards = [
-                _stat('মোট বিক্রি / Total sales', _money.format(_totalSales), Icons.point_of_sale, Colors.blue),
-                _stat('বকেয়া / Outstanding', _money.format(_totalOutstanding), Icons.account_balance_wallet, Colors.deepOrange),
-                _stat('Overdue accounts', '$_overdue', Icons.warning_amber, Colors.red),
-                _stat('মোট কাস্টমার / Customers', '${_customers.length}', Icons.people_alt, Colors.teal),
-              ];
-              return GridView.count(
-                crossAxisCount: wide ? 2 : 1,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                childAspectRatio: wide ? 3.5 : 3.2,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 2,
-                children: cards,
-              );
-            }),
-            const SizedBox(height: 18),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
               children: [
-                const Text('সাম্প্রতিক বিক্রি / Recent sales', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                Text('${_customers.length} records', style: const TextStyle(color: Colors.black54)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (_customers.isEmpty)
-              const Card(child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: Text('এখনো কোনো বিক্রির তথ্য নেই / No sales yet')),
-              ))
-            else
-              ..._customers.map((c) {
-                final overdue = c.nextDue.isBefore(DateTime.now());
-                return Card(
-                  elevation: 0,
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    leading: CircleAvatar(
-                      backgroundColor: const Color(0xFFE8EDF7),
-                      child: const Icon(Icons.phone_android, color: Color(0xFF14233F)),
-                    ),
-                    title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 5),
-                      child: Text('${c.device}\n${c.phone}\nNext due: ${_date(c.nextDue)}'),
-                    ),
-                    isThreeLine: true,
-                    trailing: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(_money.format(c.balance), style: const TextStyle(fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 5),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: overdue ? Colors.red.shade50 : Colors.green.shade50,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            overdue ? 'OVERDUE' : 'ACTIVE',
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold,
-                              color: overdue ? Colors.red.shade700 : Colors.green.shade700),
-                          ),
-                        ),
-                      ],
-                    ),
-                    onTap: () => showDialog<void>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: Text(c.name),
-                        content: Text(
-                          'Device: ${c.device}\nPhone: ${c.phone}\nSelling price: ${_money.format(c.price)}\nDown payment: ${_money.format(c.downPayment)}\nOutstanding: ${_money.format(c.balance)}\nMonthly installment: ${_money.format(c.monthly)}\nNext due: ${_date(c.nextDue)}\n\nDemo UI only — no payment or device lock action is connected.',
-                        ),
-                        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বন্ধ / Close'))],
-                      ),
+                Text(
+                  'স্বাগতম: ${FirebaseService.email ?? 'Admin'}',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                stat('মোট বিক্রি', money.format(totalSales), Icons.point_of_sale),
+                stat('মোট বকেয়া', money.format(outstanding), Icons.account_balance_wallet),
+                stat('মোট কাস্টমার', '${customers.length}', Icons.people),
+                const SizedBox(height: 18),
+                const Text(
+                  'কাস্টমার তালিকা',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      'ডাটা লোড হয়নি: $error',
+                      style: const TextStyle(color: Colors.red),
                     ),
                   ),
-                );
-              }),
-            const SizedBox(height: 12),
-            const Text(
-              'নোট: এটি V1 UI prototype। তথ্য আপাতত অ্যাপ চলাকালীন মেমোরিতে থাকে; Firebase, secure login, payment verification ও device enrollment এখনো যুক্ত করা হয়নি।',
-              style: TextStyle(color: Colors.black54, fontSize: 12),
+                if (customers.isEmpty && error == null)
+                  const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text('এখনো কোনো কাস্টমার নেই'),
+                  ),
+                ...customers.map((c) => Card(
+                  elevation: 0,
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.phone_android),
+                    ),
+                    title: Text(c.name),
+                    subtitle: Text(
+                      '${c.phone}\n${c.device}\nবাকি: ${money.format(c.balance)}',
+                    ),
+                    isThreeLine: true,
+                    trailing: Text(
+                      DateFormat('dd MMM').format(c.nextDue),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                )),
+              ],
             ),
-          ],
-        ),
-      ),
     );
   }
 }
