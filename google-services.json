@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "503467386612",
+    "project_id": "thine-lock",
+    "storage_bucket": "thine-lock.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:503467386612:android:baedfb80a9afc41c9820a1",
+        "android_client_info": {
+          "package_name": "com.example.thine_lock_admin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC4nFByaSeoSIjyUH7Y18ou6ZmBGx9kW68"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
