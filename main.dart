@@ -1,340 +1,165 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+
+// Firebase Console থেকে Web API Key ও Project ID নিয়ে এখানে বসাও।
+// খালি থাকলে অ্যাপ Demo mode-এ চলবে; বাস্তব Login/Cloud save হবে না।
+const String firebaseApiKey = 'PASTE_FIREBASE_WEB_API_KEY_HERE';
+const String firebaseProjectId = 'PASTE_FIREBASE_PROJECT_ID_HERE';
 
 void main() => runApp(const ThineLockApp());
 
 class ThineLockApp extends StatelessWidget {
   const ThineLockApp({super.key});
-
   @override
-  Widget build(BuildContext context) {
-    const navy = Color(0xFF14233F);
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'THINE LOCK',
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: navy),
-        scaffoldBackgroundColor: const Color(0xFFF4F6FA),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: navy,
-          foregroundColor: Colors.white,
-          centerTitle: false,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      ),
-      home: const DashboardPage(),
-    );
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'THINE LOCK',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(colorSchemeSeed: const Color(0xFF123B70), useMaterial3: true),
+    home: const LoginPage(),
+  );
+}
+
+class FirebaseRest {
+  static bool get configured =>
+      firebaseApiKey != 'PASTE_FIREBASE_WEB_API_KEY_HERE' &&
+      firebaseProjectId != 'PASTE_FIREBASE_PROJECT_ID_HERE';
+
+  static Future<String> signIn(String email, String password) async {
+    final uri = Uri.https('identitytoolkit.googleapis.com', '/v1/accounts:signInWithPassword',
+      {'key': firebaseApiKey});
+    final r = await http.post(uri,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'email': email, 'password': password, 'returnSecureToken': true}));
+    final data = jsonDecode(r.body);
+    if (r.statusCode != 200) {
+      final code = data['error']?['message'] ?? 'LOGIN_FAILED';
+      throw Exception(code.toString().replaceAll('_', ' '));
+    }
+    return data['idToken'] as String;
+  }
+
+  static Future<List<Map<String, dynamic>>> customers(String token) async {
+    final uri = Uri.https('firestore.googleapis.com',
+      '/v1/projects/$firebaseProjectId/databases/(default)/documents/customers');
+    final r = await http.get(uri, headers: {'Authorization': 'Bearer $token'});
+    if (r.statusCode == 404) return [];
+    if (r.statusCode != 200) throw Exception('Customer data load failed (${r.statusCode})');
+    final docs = (jsonDecode(r.body)['documents'] as List? ?? []);
+    return docs.map((d) {
+      final f = d['fields'] as Map<String, dynamic>? ?? {};
+      String s(String k) => f[k]?['stringValue']?.toString() ?? '';
+      return {'name': s('name'), 'phone': s('phone'), 'device': s('device')};
+    }).toList();
+  }
+
+  static Future<void> addCustomer(String token, String name, String phone, String device) async {
+    final uri = Uri.https('firestore.googleapis.com',
+      '/v1/projects/$firebaseProjectId/databases/(default)/documents/customers');
+    final r = await http.post(uri,
+      headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode({'fields': {
+        'name': {'stringValue': name},
+        'phone': {'stringValue': phone},
+        'device': {'stringValue': device},
+        'createdAt': {'timestampValue': DateTime.now().toUtc().toIso8601String()}
+      }}));
+    if (r.statusCode != 200) throw Exception('Save failed (${r.statusCode}): ${r.body}');
   }
 }
 
-class Customer {
-  Customer({
-    required this.name,
-    required this.phone,
-    required this.device,
-    required this.price,
-    required this.downPayment,
-    required this.monthly,
-    required this.nextDue,
-  });
-
-  final String name;
-  final String phone;
-  final String device;
-  final double price;
-  final double downPayment;
-  final double monthly;
-  DateTime nextDue;
-
-  double get balance => (price - downPayment).clamp(0, double.infinity);
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+  @override State<LoginPage> createState() => _LoginPageState();
+}
+class _LoginPageState extends State<LoginPage> {
+  final email = TextEditingController();
+  final password = TextEditingController();
+  bool busy = false, obscure = true;
+  String? error;
+  Future<void> login() async {
+    if (!FirebaseRest.configured) {
+      setState(() => error = 'Firebase সেটআপ এখনো করা হয়নি। পরের ধাপে API Key ও Project ID বসাতে হবে।');
+      return;
+    }
+    setState(() {busy = true; error = null;});
+    try {
+      final token = await FirebaseRest.signIn(email.text.trim(), password.text);
+      if (!mounted) return;
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DashboardPage(token: token)));
+    } catch (e) { setState(() => error = e.toString().replaceFirst('Exception: ', '')); }
+    finally { if (mounted) setState(() => busy = false); }
+  }
+  @override Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Icon(Icons.phonelink_lock, size: 64, color: Color(0xFF123B70)),
+          const SizedBox(height: 12),
+          const Text('THINE LOCK', textAlign: TextAlign.center, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+          const Text('Admin Login', textAlign: TextAlign.center),
+          const SizedBox(height: 32),
+          TextField(controller: email, keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(labelText: 'ইমেইল / Email', prefixIcon: Icon(Icons.email_outlined), border: OutlineInputBorder())),
+          const SizedBox(height: 14),
+          TextField(controller: password, obscureText: obscure,
+            decoration: InputDecoration(labelText: 'পাসওয়ার্ড / Password', prefixIcon: const Icon(Icons.lock_outline),
+              suffixIcon: IconButton(icon: Icon(obscure ? Icons.visibility : Icons.visibility_off), onPressed: () => setState(() => obscure = !obscure)),
+              border: const OutlineInputBorder())),
+          if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Colors.red))),
+          const SizedBox(height: 20),
+          FilledButton(onPressed: busy ? null : login, child: Padding(padding: const EdgeInsets.all(12),
+            child: Text(busy ? 'Please wait...' : 'Login'))),
+          const SizedBox(height: 12),
+          const Text('শুধু অনুমোদিত Admin অ্যাকাউন্ট ব্যবহার করুন।', textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey, fontSize: 12))
+        ])))));
 }
 
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key});
-
-  @override
-  State<DashboardPage> createState() => _DashboardPageState();
+  final String token;
+  const DashboardPage({super.key, required this.token});
+  @override State<DashboardPage> createState() => _DashboardPageState();
 }
-
 class _DashboardPageState extends State<DashboardPage> {
-  final _money = NumberFormat.currency(locale: 'en_BD', symbol: '৳', decimalDigits: 0);
-  final List<Customer> _customers = [
-    Customer(
-      name: 'Rahim Uddin',
-      phone: '017XXXXXXXX',
-      device: 'HONOR X7d',
-      price: 23999,
-      downPayment: 8000,
-      monthly: 2000,
-      nextDue: DateTime.now().add(const Duration(days: 5)),
-    ),
-    Customer(
-      name: 'Karim Ahmed',
-      phone: '018XXXXXXXX',
-      device: 'Samsung Galaxy A series',
-      price: 28999,
-      downPayment: 10000,
-      monthly: 2100,
-      nextDue: DateTime.now().subtract(const Duration(days: 2)),
-    ),
-  ];
-
-  double get _totalSales => _customers.fold(0, (s, c) => s + c.price);
-  double get _totalOutstanding => _customers.fold(0, (s, c) => s + c.balance);
-  int get _overdue => _customers.where((c) => c.nextDue.isBefore(DateTime.now())).length;
-
-  String _date(DateTime d) => DateFormat('dd MMM yyyy').format(d);
-
-  Future<void> _addCustomer() async {
-    final formKey = GlobalKey<FormState>();
-    final name = TextEditingController();
-    final phone = TextEditingController();
-    final device = TextEditingController();
-    final price = TextEditingController();
-    final down = TextEditingController();
-    final monthly = TextEditingController();
-    DateTime due = DateTime.now().add(const Duration(days: 30));
-
-    final result = await showDialog<Customer>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('নতুন কাস্টমার / New Customer'),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _field(name, 'কাস্টমারের নাম / Customer name'),
-                    const SizedBox(height: 10),
-                    _field(phone, 'মোবাইল নম্বর / Phone', keyboard: TextInputType.phone),
-                    const SizedBox(height: 10),
-                    _field(device, 'ফোনের মডেল / Device model'),
-                    const SizedBox(height: 10),
-                    _field(price, 'বিক্রয় মূল্য / Selling price', keyboard: TextInputType.number),
-                    const SizedBox(height: 10),
-                    _field(down, 'ডাউন পেমেন্ট / Down payment', keyboard: TextInputType.number),
-                    const SizedBox(height: 10),
-                    _field(monthly, 'মাসিক কিস্তি / Monthly installment', keyboard: TextInputType.number),
-                    const SizedBox(height: 12),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('প্রথম কিস্তির তারিখ / First due date'),
-                      subtitle: Text(_date(due)),
-                      trailing: const Icon(Icons.calendar_month),
-                      onTap: () async {
-                        final picked = await showDatePicker(
-                          context: ctx,
-                          initialDate: due,
-                          firstDate: DateTime.now(),
-                          lastDate: DateTime.now().add(const Duration(days: 3650)),
-                        );
-                        if (picked != null) setDialogState(() => due = picked);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বাতিল / Cancel')),
-            FilledButton(
-              onPressed: () {
-                if (!formKey.currentState!.validate()) return;
-                final p = double.tryParse(price.text.trim()) ?? 0;
-                final d = double.tryParse(down.text.trim()) ?? 0;
-                final m = double.tryParse(monthly.text.trim()) ?? 0;
-                if (p <= 0 || d < 0 || d >= p || m <= 0) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('মূল্য, ডাউন পেমেন্ট ও কিস্তির পরিমাণ যাচাই করুন।')),
-                  );
-                  return;
-                }
-                Navigator.pop(ctx, Customer(
-                  name: name.text.trim(),
-                  phone: phone.text.trim(),
-                  device: device.text.trim(),
-                  price: p,
-                  downPayment: d,
-                  monthly: m,
-                  nextDue: due,
-                ));
-              },
-              child: const Text('সেভ করুন / Save'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (result != null) setState(() => _customers.insert(0, result));
+  List<Map<String,dynamic>> rows = [];
+  bool busy = true;
+  @override void initState() { super.initState(); load(); }
+  Future<void> load() async {
+    try { rows = await FirebaseRest.customers(widget.token); }
+    catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'))); }
+    if (mounted) setState(() => busy = false);
   }
-
-  Widget _field(TextEditingController c, String label, {TextInputType keyboard = TextInputType.text}) {
-    return TextFormField(
-      controller: c,
-      keyboardType: keyboard,
-      decoration: InputDecoration(labelText: label),
-      validator: (v) => (v == null || v.trim().isEmpty) ? 'এই তথ্যটি প্রয়োজন / Required' : null,
-    );
+  Future<void> add() async {
+    final n = TextEditingController(), p = TextEditingController(), d = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: const Text('নতুন কাস্টমার'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: n, decoration: const InputDecoration(labelText: 'নাম')),
+        TextField(controller: p, decoration: const InputDecoration(labelText: 'ফোন নম্বর'), keyboardType: TextInputType.phone),
+        TextField(controller: d, decoration: const InputDecoration(labelText: 'ফোনের মডেল')),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(c,false), child: const Text('বাতিল')),
+        FilledButton(onPressed: () => Navigator.pop(c,true), child: const Text('সংরক্ষণ'))]));
+    if (ok != true || n.text.trim().isEmpty) return;
+    try { await FirebaseRest.addCustomer(widget.token,n.text.trim(),p.text.trim(),d.text.trim()); await load(); }
+    catch(e) { if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'))); }
   }
-
-  Widget _stat(String title, String value, IconData icon, Color color) {
-    return Card(
-      elevation: 0,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            CircleAvatar(backgroundColor: color.withOpacity(.12), child: Icon(icon, color: color)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(color: Colors.black54, fontSize: 12)),
-                const SizedBox(height: 5),
-                Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-              ]),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('THINE LOCK', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1)),
-          Text('Device Financing Admin', style: TextStyle(fontSize: 11, color: Colors.white70)),
-        ]),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: () => setState(() {}),
-            icon: const Icon(Icons.refresh),
-          ),
-          const Padding(
-            padding: EdgeInsets.only(right: 14),
-            child: CircleAvatar(
-              backgroundColor: Colors.white24,
-              child: Icon(Icons.person, color: Colors.white),
-            ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addCustomer,
-        icon: const Icon(Icons.add),
-        label: const Text('নতুন বিক্রি / New Sale'),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 90),
-          children: [
-            const Text('স্বাগতম / Welcome', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            const Text('THINE ENTERPRISE • Bandar Bazar, Sylhet', style: TextStyle(color: Colors.black54)),
-            const SizedBox(height: 18),
-            LayoutBuilder(builder: (context, constraints) {
-              final wide = constraints.maxWidth > 520;
-              final cards = [
-                _stat('মোট বিক্রি / Total sales', _money.format(_totalSales), Icons.point_of_sale, Colors.blue),
-                _stat('বকেয়া / Outstanding', _money.format(_totalOutstanding), Icons.account_balance_wallet, Colors.deepOrange),
-                _stat('Overdue accounts', '$_overdue', Icons.warning_amber, Colors.red),
-                _stat('মোট কাস্টমার / Customers', '${_customers.length}', Icons.people_alt, Colors.teal),
-              ];
-              return GridView.count(
-                crossAxisCount: wide ? 2 : 1,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                childAspectRatio: wide ? 3.5 : 3.2,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 2,
-                children: cards,
-              );
-            }),
-            const SizedBox(height: 18),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('সাম্প্রতিক বিক্রি / Recent sales', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                Text('${_customers.length} records', style: const TextStyle(color: Colors.black54)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (_customers.isEmpty)
-              const Card(child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: Text('এখনো কোনো বিক্রির তথ্য নেই / No sales yet')),
-              ))
-            else
-              ..._customers.map((c) {
-                final overdue = c.nextDue.isBefore(DateTime.now());
-                return Card(
-                  elevation: 0,
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    leading: CircleAvatar(
-                      backgroundColor: const Color(0xFFE8EDF7),
-                      child: const Icon(Icons.phone_android, color: Color(0xFF14233F)),
-                    ),
-                    title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 5),
-                      child: Text('${c.device}\n${c.phone}\nNext due: ${_date(c.nextDue)}'),
-                    ),
-                    isThreeLine: true,
-                    trailing: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(_money.format(c.balance), style: const TextStyle(fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 5),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: overdue ? Colors.red.shade50 : Colors.green.shade50,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            overdue ? 'OVERDUE' : 'ACTIVE',
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold,
-                              color: overdue ? Colors.red.shade700 : Colors.green.shade700),
-                          ),
-                        ),
-                      ],
-                    ),
-                    onTap: () => showDialog<void>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: Text(c.name),
-                        content: Text(
-                          'Device: ${c.device}\nPhone: ${c.phone}\nSelling price: ${_money.format(c.price)}\nDown payment: ${_money.format(c.downPayment)}\nOutstanding: ${_money.format(c.balance)}\nMonthly installment: ${_money.format(c.monthly)}\nNext due: ${_date(c.nextDue)}\n\nDemo UI only — no payment or device lock action is connected.',
-                        ),
-                        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বন্ধ / Close'))],
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            const SizedBox(height: 12),
-            const Text(
-              'নোট: এটি V1 UI prototype। তথ্য আপাতত অ্যাপ চলাকালীন মেমোরিতে থাকে; Firebase, secure login, payment verification ও device enrollment এখনো যুক্ত করা হয়নি।',
-              style: TextStyle(color: Colors.black54, fontSize: 12),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('THINE LOCK Admin'), actions: [
+      IconButton(onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginPage())), icon: const Icon(Icons.logout))
+    ]),
+    floatingActionButton: FloatingActionButton.extended(onPressed: add, icon: const Icon(Icons.add), label: const Text('কাস্টমার যোগ')),
+    body: RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
+      Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Customer Management', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        Text('মোট কাস্টমার: ${rows.length}', style: const TextStyle(fontSize: 16)),
+      ]))),
+      if (busy) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
+      if (!busy && rows.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('এখনো কোনো কাস্টমার নেই। + বাটনে চাপ দিয়ে যোগ করুন।', textAlign: TextAlign.center)),
+      ...rows.map((r) => Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.person)),
+        title: Text(r['name'] ?? ''), subtitle: Text('${r['phone'] ?? ''} • ${r['device'] ?? ''}')))),
+      const SizedBox(height: 80)
+    ])));
 }
