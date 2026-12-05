@@ -140,6 +140,19 @@ class Customer {
     required this.downPayment,
     required this.monthly,
     required this.nextDue,
+    this.nidNumber = '',
+    this.birthDate = '',
+    this.fatherName = '',
+    this.motherName = '',
+    this.currentAddress = '',
+    this.permanentAddress = '',
+    this.monthlyIncome = '',
+    this.nomineeName = '',
+    this.nomineePhone = '',
+    this.nomineeNid = '',
+    this.nomineeRelation = '',
+    this.nomineeCurrentAddress = '',
+    this.nomineePermanentAddress = '',
   });
 
   final String id;
@@ -151,8 +164,26 @@ class Customer {
   final double monthly;
   final DateTime nextDue;
 
-  double get balance => (price - downPayment).clamp(0, double.infinity).toDouble();
+  final String nidNumber;
+  final String birthDate;
+  final String fatherName;
+  final String motherName;
+  final String currentAddress;
+  final String permanentAddress;
+  final String monthlyIncome;
+
+  final String nomineeName;
+  final String nomineePhone;
+  final String nomineeNid;
+  final String nomineeRelation;
+  final String nomineeCurrentAddress;
+  final String nomineePermanentAddress;
+
+  double get balance =>
+      (price - downPayment).clamp(0, double.infinity).toDouble();
 }
+
+
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
