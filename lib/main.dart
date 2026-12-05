@@ -282,6 +282,15 @@ class DashboardPage extends StatefulWidget {
 }
 
 class _DashboardPageState extends State<DashboardPage> {
+  static const Color navy = Color(0xFF14233F);
+  static const Color gold = Color(0xFFE8A83E);
+
+  int selectedIndex = 0;
+  bool loading = true;
+  String searchText = '';
+
+  List<Customer> customers = [];
+
   final money = NumberFormat.currency(
     locale: 'en_BD',
     symbol: '৳',
@@ -290,66 +299,40 @@ class _DashboardPageState extends State<DashboardPage> {
 
   final searchController = TextEditingController();
 
-  List<Customer> customers = [];
-  bool loading = true;
-  String? error;
-  int selectedIndex = 0;
-  String searchText = '';
-
-  static const navy = Color(0xFF14233F);
-  static const gold = Color(0xFFE8A83E);
-
-  final List<String> titles = [
-    'THINE LOCK',
-    'Orders',
-    'Sales',
-    'Customers',
-    'Payments',
-    'Settings',
-  ];
-
   @override
   void initState() {
     super.initState();
     loadCustomers();
   }
 
-  @override
-  void dispose() {
-    searchController.dispose();
-    super.dispose();
-  }
-
   Future<void> loadCustomers() async {
-    setState(() {
-      loading = true;
-      error = null;
-    });
-
     try {
-      final result = await FirebaseService.getCustomers();
-      if (mounted) setState(() => customers = result);
+      final data = await FirebaseService.getCustomers();
+      if (!mounted) return;
+      setState(() {
+        customers = data;
+        loading = false;
+      });
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
-    } finally {
-      if (mounted) setState(() => loading = false);
+      if (!mounted) return;
+      setState(() => loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Data load failed: $e')),
+      );
     }
   }
 
   double get totalSales =>
       customers.fold(0, (sum, c) => sum + c.price);
 
-  double get totalDownPayment =>
+  double get totalPaid =>
       customers.fold(0, (sum, c) => sum + c.downPayment);
 
-  double get outstanding =>
+  double get totalDue =>
       customers.fold(0, (sum, c) => sum + c.balance);
 
   List<Customer> get filteredCustomers {
-    final q = searchText.toLowerCase().trim();
-
-    if (q.isEmpty) return customers;
-
+    final q = searchText.toLowerCase();
     return customers.where((c) {
       return c.name.toLowerCase().contains(q) ||
           c.phone.toLowerCase().contains(q) ||
@@ -358,7 +341,6 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> addCustomer() async {
-    final formKey = GlobalKey<FormState>();
     final name = TextEditingController();
     final phone = TextEditingController();
     final device = TextEditingController();
@@ -366,191 +348,168 @@ class _DashboardPageState extends State<DashboardPage> {
     final down = TextEditingController();
     final monthly = TextEditingController();
 
-    DateTime due = DateTime.now().add(const Duration(days: 30));
+    DateTime dueDate = DateTime.now().add(
+      const Duration(days: 30),
+    );
 
-    final result = await showDialog<Customer>(
+    await showDialog(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('নতুন কাস্টমার'),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Form(
-                key: formKey,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, refreshDialog) {
+            return AlertDialog(
+              title: const Text('Create Application'),
+              content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    field(name, 'কাস্টমারের নাম'),
-                    field(
-                      phone,
-                      'মোবাইল নম্বর',
-                      keyboard: TextInputType.phone,
-                    ),
-                    field(device, 'ফোনের মডেল'),
-                    field(
-                      price,
-                      'বিক্রয় মূল্য',
-                      keyboard: TextInputType.number,
-                    ),
-                    field(
-                      down,
-                      'ডাউন পেমেন্ট',
-                      keyboard: TextInputType.number,
-                    ),
-                    field(
-                      monthly,
-                      'মাসিক কিস্তি',
-                      keyboard: TextInputType.number,
-                    ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('প্রথম কিস্তির তারিখ'),
-                      subtitle: Text(
-                        DateFormat('dd MMM yyyy').format(due),
-                      ),
-                      trailing: const Icon(Icons.calendar_month),
-                      onTap: () async {
+                    _input(name, 'Customer Name'),
+                    _input(phone, 'Phone Number'),
+                    _input(device, 'Device / Model'),
+                    _input(price, 'Total Price', number: true),
+                    _input(down, 'Down Payment', number: true),
+                    _input(monthly, 'Monthly Installment', number: true),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () async {
                         final picked = await showDatePicker(
-                          context: ctx,
-                          initialDate: due,
-                          firstDate: DateTime.now(),
-                          lastDate: DateTime.now().add(
-                            const Duration(days: 3650),
-                          ),
+                          context: context,
+                          initialDate: dueDate,
+                          firstDate: DateTime(2024),
+                          lastDate: DateTime(2100),
                         );
-
                         if (picked != null) {
-                          setDialogState(() => due = picked);
+                          refreshDialog(() => dueDate = picked);
                         }
                       },
+                      icon: const Icon(Icons.calendar_month),
+                      label: Text(
+                        'First Due: ${DateFormat('dd MMM yyyy').format(dueDate)}',
+                      ),
                     ),
                   ],
                 ),
               ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('বাতিল'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (!formKey.currentState!.validate()) return;
-
-                final p = double.tryParse(price.text) ?? 0;
-                final d = double.tryParse(down.text) ?? 0;
-                final m = double.tryParse(monthly.text) ?? 0;
-
-                if (p <= 0 || d < 0 || d >= p || m <= 0) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('টাকার পরিমাণ সঠিক নয়'),
-                    ),
-                  );
-                  return;
-                }
-
-                Navigator.pop(
-                  ctx,
-                  Customer(
-                    name: name.text.trim(),
-                    phone: phone.text.trim(),
-                    device: device.text.trim(),
-                    price: p,
-                    downPayment: d,
-                    monthly: m,
-                    nextDue: due,
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: navy,
+                    foregroundColor: Colors.white,
                   ),
-                );
-              },
-              child: const Text('সেভ করুন'),
-            ),
-          ],
-        ),
-      ),
+                  onPressed: () async {
+                    if (name.text.trim().isEmpty ||
+                        phone.text.trim().isEmpty ||
+                        device.text.trim().isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Please fill required fields'),
+                        ),
+                      );
+                      return;
+                    }
+
+                    final p = double.tryParse(price.text) ?? 0;
+                    final d = double.tryParse(down.text) ?? 0;
+                    final m = double.tryParse(monthly.text) ?? 0;
+
+                    if (p <= 0 || d < 0 || d > p || m < 0) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Please check the amount values'),
+                        ),
+                      );
+                      return;
+                    }
+
+                    try {
+                      await FirebaseService.addCustomer(
+                        Customer(
+                          name: name.text.trim(),
+                          phone: phone.text.trim(),
+                          device: device.text.trim(),
+                          price: p,
+                          downPayment: d,
+                          monthly: m,
+                          nextDue: dueDate,
+                        ),
+                      );
+
+                      if (!mounted) return;
+                      Navigator.pop(dialogContext);
+                      await loadCustomers();
+
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Application saved successfully'),
+                        ),
+                      );
+                    } catch (e) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Save failed: $e')),
+                      );
+                    }
+                  },
+                  child: const Text('Save Application'),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
-
-    name.dispose();
-    phone.dispose();
-    device.dispose();
-    price.dispose();
-    down.dispose();
-    monthly.dispose();
-
-    if (result == null) return;
-
-    try {
-      await FirebaseService.addCustomer(result);
-      await loadCustomers();
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('কাস্টমার সেভ হয়েছে')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('সেভ হয়নি: $e')),
-        );
-      }
-    }
   }
 
-  Widget field(
+  Widget _input(
     TextEditingController controller,
     String label, {
-    TextInputType keyboard = TextInputType.text,
+    bool number = false,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: TextFormField(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
         controller: controller,
-        keyboardType: keyboard,
+        keyboardType: number
+            ? const TextInputType.numberWithOptions(decimal: true)
+            : TextInputType.text,
         decoration: InputDecoration(
           labelText: label,
-          border: const OutlineInputBorder(),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
-        validator: (v) =>
-            v == null || v.trim().isEmpty
-                ? 'এই তথ্যটি প্রয়োজন'
-                : null,
       ),
     );
   }
 
-  Widget statCard(
-    String title,
-    String value,
-    IconData icon, {
-    Color color = navy,
-  }) {
+  Widget metricCard(String title, String value, IconData icon) {
     return Card(
-      elevation: 0,
+      elevation: 1,
       color: Colors.white,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: color, size: 27),
+            Icon(icon, color: gold, size: 25),
             const SizedBox(height: 12),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-                color: navy,
-              ),
-            ),
-            const SizedBox(height: 4),
             Text(
               title,
               style: const TextStyle(
-                fontSize: 12,
                 color: Colors.black54,
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              value,
+              style: const TextStyle(
+                color: navy,
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
               ),
             ),
           ],
@@ -559,152 +518,187 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget customerCard(Customer c) {
+  Widget customerTile(Customer c) {
     return Card(
-      elevation: 0,
       color: Colors.white,
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 9),
       child: ListTile(
-        leading: const CircleAvatar(
-          backgroundColor: Color(0xFFE9EDF5),
-          child: Icon(Icons.phone_android, color: navy),
+        leading: CircleAvatar(
+          backgroundColor: navy,
+          child: Text(
+            c.name.isNotEmpty ? c.name[0].toUpperCase() : '?',
+            style: const TextStyle(color: Colors.white),
+          ),
         ),
         title: Text(
           c.name,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        subtitle: Text(
-          '${c.phone}\n${c.device}\nবাকি: ${money.format(c.balance)}',
-        ),
+        subtitle: Text('${c.phone}\n${c.device}'),
         isThreeLine: true,
         trailing: Text(
-          DateFormat('dd MMM').format(c.nextDue),
-          style: const TextStyle(fontSize: 11),
-        ),
-      ),
-    );
-  }
-
-  Widget sectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12, top: 8),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 19,
-          fontWeight: FontWeight.bold,
-          color: navy,
+          money.format(c.balance),
+          style: const TextStyle(
+            color: Colors.redAccent,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
     );
   }
 
   Widget homePage() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: navy,
-            borderRadius: BorderRadius.circular(18),
+    return RefreshIndicator(
+      onRefresh: loadCustomers,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: navy,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'THINE LOCK',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 23,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+                SizedBox(height: 5),
+                Text(
+                  'ADMIN CONTROL CENTER',
+                  style: TextStyle(
+                    color: gold,
+                    fontSize: 11,
+                    letterSpacing: 2,
+                  ),
+                ),
+                SizedBox(height: 15),
+                Text(
+                  'Welcome, Admin',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 15,
+                  ),
+                ),
+              ],
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 20),
+          const Text(
+            'Business Overview',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: navy,
+            ),
+          ),
+          const SizedBox(height: 10),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            childAspectRatio: 1.45,
             children: [
-              const Text(
-                'WELCOME BACK, ADMIN',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 11,
-                  letterSpacing: 1.2,
-                ),
+              metricCard(
+                'Total Applications',
+                '${customers.length}',
+                Icons.assignment,
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'Dashboard',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 27,
-                  fontWeight: FontWeight.bold,
-                ),
+              metricCard(
+                'Total Sales',
+                money.format(totalSales),
+                Icons.trending_up,
               ),
-              const SizedBox(height: 5),
-              Text(
-                FirebaseService.email ?? 'Admin',
-                style: const TextStyle(color: Colors.white70),
+              metricCard(
+                'Down Payment',
+                money.format(totalPaid),
+                Icons.account_balance_wallet,
+              ),
+              metricCard(
+                'Outstanding',
+                money.format(totalDue),
+                Icons.pending_actions,
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 18),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          childAspectRatio: 1.65,
-          children: [
-            statCard(
-              'Total Orders',
-              '${customers.length}',
-              Icons.shopping_bag_outlined,
-            ),
-            statCard(
-              'Total Sales',
-              money.format(totalSales),
-              Icons.point_of_sale,
-            ),
-            statCard(
-              'Total Down Payment',
-              money.format(totalDownPayment),
-              Icons.payments_outlined,
-            ),
-            statCard(
-              'Outstanding',
-              money.format(outstanding),
-              Icons.account_balance_wallet_outlined,
-              color: Colors.deepOrange,
-            ),
-          ],
-        ),
-        sectionTitle('BRANDS'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: ['HONOR', 'Samsung', 'Xiaomi', 'vivo', 'OPPO']
-              .map(
-                (brand) => Chip(
-                  label: Text(
-                    brand,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  backgroundColor: Colors.white,
-                  side: BorderSide.none,
+          const SizedBox(height: 20),
+          SizedBox(
+            height: 52,
+            child: ElevatedButton.icon(
+              onPressed: addCustomer,
+              icon: const Icon(Icons.add_circle_outline),
+              label: const Text(
+                'CREATE APPLICATION',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1,
                 ),
-              )
-              .toList(),
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          height: 54,
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: gold,
-              foregroundColor: navy,
-            ),
-            onPressed: addCustomer,
-            icon: const Icon(Icons.add_circle_outline),
-            label: const Text(
-              'CREATE APPLICATION',
-              style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: gold,
+                foregroundColor: navy,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13),
+                ),
+              ),
             ),
           ),
-        ),
-        sectionTitle('RECENT CUSTOMERS'),
-        if (customers.isEmpty)
-          const Text('এখনো কোনো কাস্টমার নেই'),
-        ...customers.take(5).map(customerCard),
-      ],
+          const SizedBox(height: 22),
+          const Text(
+            'Recent Applications',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: navy,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (customers.isEmpty)
+            const Center(child: Text('No applications yet'))
+          else
+            ...customers.reversed.take(5).map(customerTile),
+          const SizedBox(height: 20),
+          const Text(
+            'Sales & Payments Overview',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              color: navy,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.bar_chart, color: gold),
+              title: const Text('Sales Summary'),
+              subtitle: Text('Recorded sales: ${money.format(totalSales)}'),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.payments, color: gold),
+              title: const Text('Payment Summary'),
+              subtitle: Text('Recorded down payments: ${money.format(totalPaid)}'),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.all(8),
+            child: Text(
+              'Note: These totals are calculated from customer records. '
+              'They are not a separate payment transaction report.',
+              style: TextStyle(color: Colors.black54, fontSize: 11),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -712,51 +706,19 @@ class _DashboardPageState extends State<DashboardPage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        sectionTitle('Orders & Applications'),
-        Text(
-          'মোট অ্যাপ্লিকেশন: ${customers.length}',
-          style: const TextStyle(color: Colors.black54),
+        const Text(
+          'All Applications',
+          style: TextStyle(
+            fontSize: 21,
+            fontWeight: FontWeight.bold,
+            color: navy,
+          ),
         ),
         const SizedBox(height: 12),
         if (customers.isEmpty)
-          const Center(child: Text('কোনো Application নেই')),
-        ...customers.map(customerCard),
-      ],
-    );
-  }
-
-  Widget salesPage() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        sectionTitle('Sales Overview'),
-        statCard(
-          'মোট বিক্রয় মূল্য',
-          money.format(totalSales),
-          Icons.point_of_sale,
-        ),
-        statCard(
-          'মোট ডাউন পেমেন্ট',
-          money.format(totalDownPayment),
-          Icons.payments,
-        ),
-        statCard(
-          'অবশিষ্ট বকেয়া',
-          money.format(outstanding),
-          Icons.account_balance_wallet,
-          color: Colors.deepOrange,
-        ),
-        statCard(
-          'মোট কাস্টমার',
-          '${customers.length}',
-          Icons.people,
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'নোট: এই হিসাব Customer-এর বিক্রয় মূল্য ও Down Payment থেকে তৈরি। '
-          'এটি প্রকৃত Cash Collection Report নয়।',
-          style: TextStyle(color: Colors.black54, fontSize: 12),
-        ),
+          const Center(child: Text('No applications found'))
+        else
+          ...customers.reversed.map(customerTile),
       ],
     );
   }
@@ -765,73 +727,31 @@ class _DashboardPageState extends State<DashboardPage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        sectionTitle('Customer Management'),
+        const Text(
+          'Customers',
+          style: TextStyle(
+            fontSize: 21,
+            fontWeight: FontWeight.bold,
+            color: navy,
+          ),
+        ),
+        const SizedBox(height: 12),
         TextField(
           controller: searchController,
-          onChanged: (value) => setState(() => searchText = value),
+          onChanged: (value) {
+            setState(() => searchText = value);
+          },
           decoration: InputDecoration(
-            hintText: 'নাম, ফোন বা মডেল দিয়ে খুঁজুন',
+            hintText: 'Search name, phone or device',
             prefixIcon: const Icon(Icons.search),
-            suffixIcon: IconButton(
-              onPressed: () {
-                searchController.clear();
-                setState(() => searchText = '');
-              },
-              icon: const Icon(Icons.clear),
-            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
             ),
-            filled: true,
-            fillColor: Colors.white,
           ),
         ),
-        const SizedBox(height: 14),
-        Text('মোট ${filteredCustomers.length} জন কাস্টমার'),
-        const SizedBox(height: 10),
-        if (filteredCustomers.isEmpty)
-          const Center(child: Text('কোনো কাস্টমার পাওয়া যায়নি')),
-        ...filteredCustomers.map(customerCard),
-      ],
-    );
-  }
-
-  Widget paymentsPage() {
-    final paymentCustomers = customers
-        .where((c) => c.balance > 0)
-        .toList();
-
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        sectionTitle('Payments & Installments'),
-        statCard(
-          'মোট বকেয়া',
-          money.format(outstanding),
-          Icons.account_balance_wallet,
-          color: Colors.deepOrange,
-        ),
         const SizedBox(height: 12),
-        const Text(
-          'বকেয়া থাকা কাস্টমার',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 10),
-        if (paymentCustomers.isEmpty)
-          const Text('কোনো বকেয়া পাওয়া যায়নি'),
-        ...paymentCustomers.map(customerCard),
+        ...filteredCustomers.map(customerTile),
       ],
-    );
-  }
-
-  void logout() {
-    FirebaseService.token = null;
-    FirebaseService.email = null;
-
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginPage()),
-      (_) => false,
     );
   }
 
@@ -839,74 +759,68 @@ class _DashboardPageState extends State<DashboardPage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        sectionTitle('Settings'),
+        const Text(
+          'Settings',
+          style: TextStyle(
+            fontSize: 21,
+            fontWeight: FontWeight.bold,
+            color: navy,
+          ),
+        ),
+        const SizedBox(height: 15),
         Card(
-          elevation: 0,
           child: ListTile(
             leading: const CircleAvatar(
-              backgroundColor: Color(0xFFE9EDF5),
-              child: Icon(Icons.admin_panel_settings, color: navy),
+              backgroundColor: navy,
+              child: Icon(Icons.admin_panel_settings, color: Colors.white),
             ),
-            title: const Text('Admin Account'),
-            subtitle: Text(FirebaseService.email ?? 'Admin'),
+            title: const Text('Administrator'),
+            subtitle: Text(FirebaseService.email ?? 'Admin Account'),
+          ),
+        ),
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.verified, color: gold),
+            title: Text('THINE LOCK'),
+            subtitle: Text('Admin Dashboard Version 3'),
           ),
         ),
         Card(
-          elevation: 0,
-          child: const ListTile(
-            leading: Icon(Icons.info_outline, color: navy),
-            title: Text('App Version'),
-            subtitle: Text('THINE LOCK V3'),
+          child: ListTile(
+            leading: const Icon(Icons.refresh, color: navy),
+            title: const Text('Refresh Customer Data'),
+            onTap: loadCustomers,
           ),
         ),
-        const SizedBox(height: 20),
-        SizedBox(
-          height: 52,
-          child: OutlinedButton.icon(
-            onPressed: logout,
-            icon: const Icon(Icons.logout),
-            label: const Text('LOGOUT'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.red,
-            ),
-          ),
+        const SizedBox(height: 15),
+        const Text(
+          'THINE LOCK Admin Panel',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.black45),
         ),
       ],
     );
   }
 
-  Widget currentPage() {
-    switch (selectedIndex) {
-      case 0:
-        return homePage();
-      case 1:
-        return ordersPage();
-      case 2:
-        return salesPage();
-      case 3:
-        return customersPage();
-      case 4:
-        return paymentsPage();
-      case 5:
-        return settingsPage();
-      default:
-        return homePage();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final showAddButton =
-        selectedIndex == 0 ||
-        selectedIndex == 1 ||
-        selectedIndex == 3;
+    final pages = [
+      homePage(),
+      ordersPage(),
+      customersPage(),
+      settingsPage(),
+    ];
+
+    const titles = ['Home', 'Orders', 'Customers', 'Settings'];
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(
+        backgroundColor: navy,
+        foregroundColor: Colors.white,
         title: Text(titles[selectedIndex]),
         actions: [
           IconButton(
-            tooltip: 'Refresh',
             onPressed: loadCustomers,
             icon: const Icon(Icons.refresh),
           ),
@@ -914,48 +828,11 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.cloud_off,
-                          size: 45,
-                          color: Colors.red,
-                        ),
-                        const SizedBox(height: 12),
-                        const Text('Customer Data Load Failed'),
-                        const SizedBox(height: 8),
-                        Text(
-                          error!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                          onPressed: loadCustomers,
-                          child: const Text('Try Again'),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : currentPage(),
-      floatingActionButton: showAddButton && !loading && error == null
-          ? FloatingActionButton.extended(
-              backgroundColor: gold,
-              foregroundColor: navy,
-              onPressed: addCustomer,
-              icon: const Icon(Icons.add),
-              label: const Text('Create Application'),
-            )
-          : null,
+          : pages[selectedIndex],
       bottomNavigationBar: NavigationBar(
-        height: 70,
         selectedIndex: selectedIndex,
+        backgroundColor: Colors.white,
+        indicatorColor: const Color(0xFFE8A83E).withValues(alpha: 0.2),
         onDestinationSelected: (index) {
           setState(() => selectedIndex = index);
         },
@@ -966,24 +843,14 @@ class _DashboardPageState extends State<DashboardPage> {
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.shopping_bag_outlined),
-            selectedIcon: Icon(Icons.shopping_bag),
+            icon: Icon(Icons.assignment_outlined),
+            selectedIcon: Icon(Icons.assignment),
             label: 'Orders',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart),
-            label: 'Sales',
           ),
           NavigationDestination(
             icon: Icon(Icons.people_outline),
             selectedIcon: Icon(Icons.people),
             label: 'Customers',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            selectedIcon: Icon(Icons.account_balance_wallet),
-            label: 'Payments',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
@@ -994,10 +861,18 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
     );
   }
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
 }
 
+                                          
+  
 
-
-                    
-                          
+  
           
+          
+        
