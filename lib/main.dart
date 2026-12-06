@@ -1330,7 +1330,13 @@ Widget build(BuildContext context) {
   ];
 
 
-    const titles = ['Home', 'Orders', 'Customers', 'Settings'];
+    const titles = [
+  'Home',
+  'Orders',
+  'Customers',
+  'Products',
+  'Settings',
+];
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
@@ -1392,6 +1398,224 @@ Widget build(BuildContext context) {
     super.dispose();
   }
 }
+
+class ProductManagementPage extends StatefulWidget {
+  const ProductManagementPage({super.key});
+
+  @override
+  State<ProductManagementPage> createState() =>
+      _ProductManagementPageState();
+}
+
+class _ProductManagementPageState
+    extends State<ProductManagementPage> {
+  final modelController = TextEditingController();
+  final ramController = TextEditingController();
+  final storageController = TextEditingController();
+  final priceController = TextEditingController();
+
+  bool saving = false;
+  bool loadingProducts = true;
+
+  List<Map<String, String>> products = [];
+
+  @override
+  void initState() {
+    super.initState();
+    loadProducts();
+  }
+
+  Future<void> loadProducts() async {
+    try {
+      final result = await FirebaseService.getProducts();
+      if (!mounted) return;
+
+      setState(() {
+        products = result;
+        loadingProducts = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => loadingProducts = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Load failed: $e')),
+      );
+    }
+  }
+
+  Future<void> saveProduct() async {
+    if (modelController.text.trim().isEmpty ||
+        ramController.text.trim().isEmpty ||
+        storageController.text.trim().isEmpty ||
+        priceController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('সব তথ্য পূরণ করো')),
+      );
+      return;
+    }
+
+    setState(() => saving = true);
+
+    try {
+      await FirebaseService.addProduct(
+        modelName: modelController.text.trim(),
+        ram: ramController.text.trim(),
+        storage: storageController.text.trim(),
+        cashPrice: priceController.text.trim(),
+      );
+
+      modelController.clear();
+      ramController.clear();
+      storageController.clear();
+      priceController.clear();
+
+      await loadProducts();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Product Saved Successfully'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Save failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    modelController.dispose();
+    ramController.dispose();
+    storageController.dispose();
+    priceController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Add HONOR Product',
+            style: TextStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1769AA),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  const Text(
+                    'Add New Product',
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  TextField(
+                    controller: modelController,
+                    decoration: const InputDecoration(
+                      labelText: 'Model Name',
+                      hintText: 'HONOR X7d',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: ramController,
+                    decoration: const InputDecoration(
+                      labelText: 'RAM',
+                      hintText: '8GB',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: storageController,
+                    decoration: const InputDecoration(
+                      labelText: 'Storage',
+                      hintText: '256GB',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: priceController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Cash Price',
+                      hintText: '23999',
+                      suffixText: '৳',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: FilledButton(
+                      onPressed: saving ? null : saveProduct,
+                      child: saving
+                          ? const CircularProgressIndicator()
+                          : const Text('Save Product'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 25),
+          const Text(
+            'HONOR Product Management',
+            style: TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFFD32F2F),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (loadingProducts)
+            const Center(child: CircularProgressIndicator())
+          else if (products.isEmpty)
+            const Center(
+              child: Text('No HONOR Products Added Yet'),
+            )
+          else
+            ...products.map((product) {
+              return Card(
+                child: ListTile(
+                  leading: const Icon(Icons.phone_android),
+                  title: Text(product['modelName'] ?? ''),
+                  subtitle: Text(
+                    '${product['ram']} RAM • '
+                    '${product['storage']} Storage\n'
+                    'Cash Price: ৳${product['cashPrice']}',
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+}
+
 
                                           
   
