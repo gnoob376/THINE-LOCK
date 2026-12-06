@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
-
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 // Firebase Console-এর Web API Key এখানে বসাও
 const String firebaseApiKey = 'AIzaSyC4nFByaSeoSIjyUH7Y18ou6ZmBGx9kW68';
 const String firebaseProjectId = 'thine-lock';
@@ -30,14 +30,61 @@ class ThineLockApp extends StatelessWidget {
           foregroundColor: Colors.white,
         ),
       ),
-      home: const LoginPage(),
+      home: const AuthGate(),
     );
+  }
+}
+
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key});
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  bool loading = true;
+  bool authenticated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    checkSession();
+  }
+
+  Future<void> checkSession() async {
+    final result = await FirebaseService.restoreSession();
+
+    if (!mounted) return;
+
+    setState(() {
+      authenticated = result;
+      loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    if (authenticated) {
+      return const DashboardPage();
+    }
+
+    return const LoginPage();
   }
 }
 
 class FirebaseService {
   static String? token;
   static String? email;
+  static const storage = FlutterSecureStorage();
 
   static Future<void> login(String user, String password) async {
     final url = Uri.parse(
@@ -61,8 +108,74 @@ class FirebaseService {
     }
 
     token = data['idToken'];
-    email = data['email'];
+email = data['email'];
+
+await storage.write(
+  key: 'refreshToken',
+  value: data['refreshToken'],
+);
+
+await storage.write(
+  key: 'adminEmail',
+  value: data['email'],
+);
+
+static Future<bool> restoreSession() async {
+  final savedRefreshToken =
+      await storage.read(key: 'refreshToken');
+
+  if (savedRefreshToken == null ||
+      savedRefreshToken.isEmpty) {
+    return false;
   }
+
+  try {
+    final url = Uri.parse(
+      'https://securetoken.googleapis.com/v1/token?key=$firebaseApiKey',
+    );
+
+    final response = await http.post(
+      url,
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: {
+        'grant_type': 'refresh_token',
+        'refresh_token': savedRefreshToken,
+      },
+    );
+
+    final data = jsonDecode(response.body);
+
+    if (response.statusCode != 200) {
+      await logout();
+      return false;
+    }
+
+    token = data['id_token'];
+
+    if (data['refresh_token'] != null) {
+      await storage.write(
+        key: 'refreshToken',
+        value: data['refresh_token'],
+      );
+    }
+
+    email = await storage.read(key: 'adminEmail');
+
+    return token != null;
+  } catch (_) {
+    return false;
+  }
+}
+
+static Future<void> logout() async {
+  token = null;
+  email = null;
+
+  await storage.delete(key: 'refreshToken');
+  await storage.delete(key: 'adminEmail');
+}
 
 static Future<List<Customer>> getCustomers() async {
   final url = Uri.parse(
