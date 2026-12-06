@@ -341,7 +341,64 @@ static Future<void> addCustomer(Customer c) async {
       };
     }),
   );
-} 
+}
+ 
+static Future<void> updateProduct({
+  required String id,
+  required String modelName,
+  required String ram,
+  required String storage,
+  required String cashPrice,
+}) async {
+  final url = Uri.parse(
+    'https://firestore.googleapis.com/v1/projects/'
+    '$firebaseProjectId/databases/(default)/documents/products/$id'
+    '?updateMask.fieldPaths=modelName'
+    '&updateMask.fieldPaths=ram'
+    '&updateMask.fieldPaths=storage'
+    '&updateMask.fieldPaths=cashPrice',
+  );
+
+  final response = await http.patch(
+    url,
+    headers: {
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+    },
+    body: jsonEncode({
+      'fields': {
+        'modelName': {'stringValue': modelName},
+        'ram': {'stringValue': ram},
+        'storage': {'stringValue': storage},
+        'cashPrice': {'stringValue': cashPrice},
+      },
+    }),
+  );
+
+  if (response.statusCode != 200) {
+    throw Exception('Product Update failed: ${response.body}');
+  }
+}
+
+static Future<void> deleteProduct({
+  required String id,
+}) async {
+  final url = Uri.parse(
+    'https://firestore.googleapis.com/v1/projects/'
+    '$firebaseProjectId/databases/(default)/documents/products/$id',
+  );
+
+  final response = await http.delete(
+    url,
+    headers: {
+      'Authorization': 'Bearer $token',
+    },
+  );
+
+  if (response.statusCode != 200) {
+    throw Exception('Product Delete failed: ${response.body}');
+  }
+}
 }
 
 // Customer Model
@@ -1489,6 +1546,166 @@ class _ProductManagementPageState
       if (mounted) setState(() => saving = false);
     }
   }
+  
+Future<void> editProduct(Map<String, String> product) async {
+  final editModel = TextEditingController(
+    text: product['modelName'] ?? '',
+  );
+  final editRam = TextEditingController(
+    text: product['ram'] ?? '',
+  );
+  final editStorage = TextEditingController(
+    text: product['storage'] ?? '',
+  );
+  final editPrice = TextEditingController(
+    text: product['cashPrice'] ?? '',
+  );
+
+  final shouldSave = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: const Text('Edit Product'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: editModel,
+                decoration: const InputDecoration(
+                  labelText: 'Model Name',
+                ),
+              ),
+              TextField(
+                controller: editRam,
+                decoration: const InputDecoration(
+                  labelText: 'RAM',
+                ),
+              ),
+              TextField(
+                controller: editStorage,
+                decoration: const InputDecoration(
+                  labelText: 'Storage',
+                ),
+              ),
+              TextField(
+                controller: editPrice,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Cash Price',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Update'),
+          ),
+        ],
+      );
+    },
+  );
+
+  if (shouldSave == true) {
+    if (editModel.text.trim().isEmpty ||
+        editRam.text.trim().isEmpty ||
+        editStorage.text.trim().isEmpty ||
+        editPrice.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('সব তথ্য পূরণ করো')),
+      );
+    } else {
+      try {
+        await FirebaseService.updateProduct(
+          id: product['id']!,
+          modelName: editModel.text.trim(),
+          ram: editRam.text.trim(),
+          storage: editStorage.text.trim(),
+          cashPrice: editPrice.text.trim(),
+        );
+
+        await loadProducts();
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Product Updated Successfully'),
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Update failed: $e')),
+        );
+      }
+    }
+  }
+
+  editModel.dispose();
+  editRam.dispose();
+  editStorage.dispose();
+  editPrice.dispose();
+}
+
+Future<void> deleteProduct(Map<String, String> product) async {
+  final confirm = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: const Text('Delete Product?'),
+        content: Text(
+          'তুমি কি ${product['modelName']} মুছে ফেলতে চাও?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      );
+    },
+  );
+
+  if (confirm != true) return;
+
+  try {
+    await FirebaseService.deleteProduct(
+      id: product['id']!,
+    );
+
+    await loadProducts();
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Product Deleted Successfully'),
+      ),
+    );
+  } catch (e) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Delete failed: $e')),
+    );
+  }
+}
+
 
   @override
   void dispose() {
@@ -1598,17 +1815,50 @@ class _ProductManagementPageState
             )
           else
             ...products.map((product) {
-              return Card(
-                child: ListTile(
-                  leading: const Icon(Icons.phone_android),
-                  title: Text(product['modelName'] ?? ''),
-                  subtitle: Text(
-                    '${product['ram']} RAM • '
-                    '${product['storage']} Storage\n'
-                    'Cash Price: ৳${product['cashPrice']}',
-                  ),
-                ),
-              );
+              
+return Card(
+  child: ListTile(
+    leading: const Icon(Icons.phone_android),
+    title: Text(product['modelName'] ?? ''),
+    subtitle: Text(
+      '${product['ram']} RAM • '
+      '${product['storage']} Storage\n'
+      'Cash Price: ৳${product['cashPrice']}',
+    ),
+    trailing: PopupMenuButton<String>(
+      onSelected: (value) {
+        if (value == 'edit') {
+          editProduct(product);
+        } else if (value == 'delete') {
+          deleteProduct(product);
+        }
+      },
+      itemBuilder: (context) => [
+        const PopupMenuItem(
+          value: 'edit',
+          child: Row(
+            children: [
+              Icon(Icons.edit, color: Colors.blue),
+              SizedBox(width: 8),
+              Text('Edit'),
+            ],
+          ),
+        ),
+        const PopupMenuItem(
+          value: 'delete',
+          child: Row(
+            children: [
+              Icon(Icons.delete, color: Colors.red),
+              SizedBox(width: 8),
+              Text('Delete'),
+            ],
+          ),
+        ),
+      ],
+    ),
+  ),
+);
+
             }),
         ],
       ),
