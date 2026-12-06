@@ -159,13 +159,13 @@ static Future<void> addCustomer(Customer c) async {
     }),
   );
 
-  if (response.statusCode != 200) {
+    if (response.statusCode != 200) {
     throw Exception('Save failed: ${response.body}');
   }
 }
+}
 
-  
-
+// Customer Model
 class Customer {
   Customer({
     this.id = '',
