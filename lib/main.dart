@@ -120,6 +120,7 @@ await storage.write(
   value: data['email'],
 );
 
+}
 static Future<bool> restoreSession() async {
   final savedRefreshToken =
       await storage.read(key: 'refreshToken');
@@ -164,7 +165,7 @@ static Future<bool> restoreSession() async {
     email = await storage.read(key: 'adminEmail');
 
     return token != null;
-  } catch (_) {
+    } catch (_) {
     return false;
   }
 }
