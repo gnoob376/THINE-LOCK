@@ -682,24 +682,85 @@ void customerDetails(Customer c) {
     builder: (dialogContext) {
       return AlertDialog(
         title: const Text('Customer Details'),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              detailRow('Customer Name', c.name),
-              detailRow('Phone Number', c.phone),
-              detailRow('Device Model', c.device),
-              const Divider(),
-              detailRow('Total Price', money.format(c.price)),
-              detailRow('Down Payment', money.format(c.downPayment)),
-              detailRow('Outstanding', money.format(c.balance)),
-              detailRow('Monthly Installment', money.format(c.monthly)),
-              detailRow(
-                'Next Due Date',
-                DateFormat('dd MMM yyyy').format(c.nextDue),
-              ),
-            ],
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Customer Personal Information',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF14233F),
+                  ),
+                ),
+                detailRow('Customer Name', c.name),
+                detailRow('Phone Number', c.phone),
+                detailRow('NID Number', c.nidNumber),
+                detailRow('Date of Birth', c.birthDate),
+                detailRow('Father Name', c.fatherName),
+                detailRow('Mother Name', c.motherName),
+
+                const Divider(),
+
+                const Text(
+                  'Address & Income',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF14233F),
+                  ),
+                ),
+                detailRow('Current Address', c.currentAddress),
+                detailRow('Permanent Address', c.permanentAddress),
+                detailRow('Monthly Income', c.monthlyIncome),
+
+                const Divider(),
+
+                const Text(
+                  'Nominee Information',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF14233F),
+                  ),
+                ),
+                detailRow('Nominee Name', c.nomineeName),
+                detailRow('Nominee Phone', c.nomineePhone),
+                detailRow('Nominee NID', c.nomineeNid),
+                detailRow('Relationship', c.nomineeRelation),
+                detailRow(
+                  'Nominee Current Address',
+                  c.nomineeCurrentAddress,
+                ),
+                detailRow(
+                  'Nominee Permanent Address',
+                  c.nomineePermanentAddress,
+                ),
+
+                const Divider(),
+
+                const Text(
+                  'Device & Installment Information',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF14233F),
+                  ),
+                ),
+                detailRow('Device Model', c.device),
+                detailRow('Total Price', money.format(c.price)),
+                detailRow('Down Payment', money.format(c.downPayment)),
+                detailRow('Outstanding', money.format(c.balance)),
+                detailRow(
+                  'Monthly Installment',
+                  money.format(c.monthly),
+                ),
+                detailRow(
+                  'Next Due Date',
+                  DateFormat('dd MMM yyyy').format(c.nextDue),
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -712,6 +773,9 @@ void customerDetails(Customer c) {
     },
   );
 }
+
+
+
 
 Widget detailRow(String title, String value) {
   return Padding(
