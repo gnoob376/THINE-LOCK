@@ -1470,6 +1470,7 @@ class _ProductManagementPageState
   final ramController = TextEditingController();
   final storageController = TextEditingController();
   final priceController = TextEditingController();
+  final searchController = TextEditingController();
 
   bool saving = false;
   bool loadingProducts = true;
@@ -1713,6 +1714,7 @@ Future<void> deleteProduct(Map<String, String> product) async {
     ramController.dispose();
     storageController.dispose();
     priceController.dispose();
+    searchController.dispose();
     super.dispose();
   }
 
@@ -1798,6 +1800,27 @@ Future<void> deleteProduct(Map<String, String> product) async {
             ),
           ),
           const SizedBox(height: 25),
+          
+TextField(
+  controller: searchController,
+  decoration: InputDecoration(
+    hintText: 'Search by Model, RAM, Storage or Price',
+    prefixIcon: const Icon(Icons.search),
+    suffixIcon: IconButton(
+      icon: const Icon(Icons.clear),
+      onPressed: () {
+        searchController.clear();
+        setState(() {});
+      },
+    ),
+    border: const OutlineInputBorder(),
+  ),
+  onChanged: (value) {
+    setState(() {});
+  },
+),
+const SizedBox(height: 15),
+
           const Text(
             'HONOR Product Management',
             style: TextStyle(
@@ -1813,53 +1836,60 @@ Future<void> deleteProduct(Map<String, String> product) async {
             const Center(
               child: Text('No HONOR Products Added Yet'),
             )
-          else
-            ...products.map((product) {
-              
-return Card(
-  child: ListTile(
-    leading: const Icon(Icons.phone_android),
-    title: Text(product['modelName'] ?? ''),
-    subtitle: Text(
-      '${product['ram']} RAM • '
-      '${product['storage']} Storage\n'
-      'Cash Price: ৳${product['cashPrice']}',
-    ),
-    trailing: PopupMenuButton<String>(
-      onSelected: (value) {
-        if (value == 'edit') {
-          editProduct(product);
-        } else if (value == 'delete') {
-          deleteProduct(product);
-        }
-      },
-      itemBuilder: (context) => [
-        const PopupMenuItem(
-          value: 'edit',
-          child: Row(
-            children: [
-              Icon(Icons.edit, color: Colors.blue),
-              SizedBox(width: 8),
-              Text('Edit'),
-            ],
-          ),
-        ),
-        const PopupMenuItem(
-          value: 'delete',
-          child: Row(
-            children: [
-              Icon(Icons.delete, color: Colors.red),
-              SizedBox(width: 8),
-              Text('Delete'),
-            ],
-          ),
-        ),
-      ],
-    ),
-  ),
-);
+          
+else
+  ...products.where((product) {
+    final query = searchController.text.toLowerCase().trim();
 
-            }),
+    return (product['modelName'] ?? '').toLowerCase().contains(query) ||
+        (product['ram'] ?? '').toLowerCase().contains(query) ||
+        (product['storage'] ?? '').toLowerCase().contains(query) ||
+        (product['cashPrice'] ?? '').toLowerCase().contains(query);
+  }).map((product) {
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.phone_android),
+        title: Text(product['modelName'] ?? ''),
+        subtitle: Text(
+          '${product['ram']} RAM • '
+          '${product['storage']} Storage\n'
+          'Cash Price: ৳${product['cashPrice']}',
+        ),
+        trailing: PopupMenuButton<String>(
+          onSelected: (value) {
+            if (value == 'edit') {
+              editProduct(product);
+            } else if (value == 'delete') {
+              deleteProduct(product);
+            }
+          },
+          itemBuilder: (context) => [
+            const PopupMenuItem(
+              value: 'edit',
+              child: Row(
+                children: [
+                  Icon(Icons.edit, color: Colors.blue),
+                  SizedBox(width: 8),
+                  Text('Edit'),
+                ],
+              ),
+            ),
+            const PopupMenuItem(
+              value: 'delete',
+              child: Row(
+                children: [
+                  Icon(Icons.delete, color: Colors.red),
+                  SizedBox(width: 8),
+                  Text('Delete'),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }),
+
         ],
       ),
     );
