@@ -1369,6 +1369,11 @@ Card(
             label: 'Customers',
           ),
           NavigationDestination(
+  icon: Icon(Icons.phone_android_outlined),
+  selectedIcon: Icon(Icons.phone_android),
+  label: 'Products',
+),
+          NavigationDestination(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings),
             label: 'Settings',
