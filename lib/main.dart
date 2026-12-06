@@ -277,6 +277,71 @@ static Future<void> addCustomer(Customer c) async {
     throw Exception('Save failed: ${response.body}');
   }
 }
+  static Future<void> addProduct({
+  required String modelName,
+  required String ram,
+  required String storage,
+  required String cashPrice,
+}) async {
+  final url = Uri.parse(
+    'https://firestore.googleapis.com/v1/projects/'
+    '$firebaseProjectId/databases/(default)/documents/products',
+  );
+
+  final response = await http.post(
+    url,
+    headers: {
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+    },
+    body: jsonEncode({
+      'fields': {
+        'modelName': {'stringValue': modelName},
+        'ram': {'stringValue': ram},
+        'storage': {'stringValue': storage},
+        'cashPrice': {'stringValue': cashPrice},
+      },
+    }),
+  );
+
+  if (response.statusCode != 200) {
+    throw Exception('Product Save failed: ${response.body}');
+  }
+}
+ static Future<List<Map<String, String>>> getProducts() async {
+  final url = Uri.parse(
+    'https://firestore.googleapis.com/v1/projects/'
+    '$firebaseProjectId/databases/(default)/documents/products',
+  );
+
+  final response = await http.get(
+    url,
+    headers: {
+      'Authorization': 'Bearer $token',
+    },
+  );
+
+  if (response.statusCode != 200) {
+    throw Exception('Failed to load products: ${response.body}');
+  }
+
+  final data = jsonDecode(response.body);
+  final documents = data['documents'] ?? [];
+
+  return List<Map<String, String>>.from(
+    documents.map((doc) {
+      final fields = doc['fields'];
+
+      return {
+        'id': doc['name'].toString().split('/').last,
+        'modelName': fields['modelName']?['stringValue']?.toString() ?? '',
+        'ram': fields['ram']?['stringValue']?.toString() ?? '',
+        'storage': fields['storage']?['stringValue']?.toString() ?? '',
+        'cashPrice': fields['cashPrice']?['stringValue']?.toString() ?? '',
+      };
+    }),
+  );
+} 
 }
 
 // Customer Model
