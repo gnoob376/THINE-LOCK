@@ -1219,6 +1219,30 @@ Widget detailRow(String title, String value) {
             onTap: loadCustomers,
           ),
         ),
+        
+Card(
+  child: ListTile(
+    leading: const Icon(Icons.logout, color: Colors.red),
+    title: const Text(
+      'Logout',
+      style: TextStyle(color: Colors.red),
+    ),
+    subtitle: const Text('Sign out from Admin Account'),
+    onTap: () async {
+      await FirebaseService.logout();
+
+      if (!mounted) return;
+
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: (_) => const LoginPage(),
+        ),
+        (route) => false,
+      );
+    },
+  ),
+),
+
         const SizedBox(height: 15),
         const Text(
           'THINE LOCK Admin Panel',
