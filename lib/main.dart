@@ -355,6 +355,25 @@ class _DashboardPageState extends State<DashboardPage> {
   int selectedIndex = 0;
   bool loading = true;
   String searchText = '';
+  Widget _input(
+    TextEditingController controller,
+    String label, {
+    bool number = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: controller,
+        keyboardType: number
+            ? TextInputType.number
+            : TextInputType.text,
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
 
   List<Customer> customers = [];
 
