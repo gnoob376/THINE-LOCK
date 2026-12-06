@@ -1318,14 +1318,17 @@ Card(
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final pages = [
-      homePage(),
-      ordersPage(),
-      customersPage(),
-      settingsPage(),
-    ];
+  
+@override
+Widget build(BuildContext context) {
+  final pages = [
+    homePage(),
+    ordersPage(),
+    customersPage(),
+    ProductManagementPage(),
+    settingsPage(),
+  ];
+
 
     const titles = ['Home', 'Orders', 'Customers', 'Settings'];
 
