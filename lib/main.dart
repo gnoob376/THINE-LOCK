@@ -233,7 +233,7 @@ static Future<List<Customer>> getCustomers() async {
   }).toList();
 }
 
-static Future<void> addCustomer(Customer c) async {
+static Future<String> addCustomer(Customer c) async {
   final url = Uri.parse(
     'https://firestore.googleapis.com/v1/projects/'
     '$firebaseProjectId/databases/(default)/documents/customers',
@@ -254,7 +254,6 @@ static Future<void> addCustomer(Customer c) async {
         'downPayment': {'stringValue': c.downPayment.toString()},
         'monthly': {'stringValue': c.monthly.toString()},
         'nextDue': {'stringValue': c.nextDue.toIso8601String()},
-
         'nidNumber': {'stringValue': c.nidNumber},
         'birthDate': {'stringValue': c.birthDate},
         'fatherName': {'stringValue': c.fatherName},
@@ -262,25 +261,30 @@ static Future<void> addCustomer(Customer c) async {
         'currentAddress': {'stringValue': c.currentAddress},
         'permanentAddress': {'stringValue': c.permanentAddress},
         'monthlyIncome': {'stringValue': c.monthlyIncome},
-
         'nomineeName': {'stringValue': c.nomineeName},
         'nomineePhone': {'stringValue': c.nomineePhone},
         'nomineeNid': {'stringValue': c.nomineeNid},
         'nomineeRelation': {'stringValue': c.nomineeRelation},
         'nomineeCurrentAddress': {
-          'stringValue': c.nomineeCurrentAddress
+          'stringValue': c.nomineeCurrentAddress,
         },
         'nomineePermanentAddress': {
-          'stringValue': c.nomineePermanentAddress
+          'stringValue': c.nomineePermanentAddress,
         },
-      }
+      },
     }),
   );
 
-    if (response.statusCode != 200) {
+  if (response.statusCode != 200) {
     throw Exception('Save failed: ${response.body}');
   }
+
+  final responseData = jsonDecode(response.body);
+  final documentName = responseData['name'] as String;
+
+  return documentName.split('/').last;
 }
+
   
 static Future<void> updateCustomer(Customer c) async {
   final url = Uri.parse(
