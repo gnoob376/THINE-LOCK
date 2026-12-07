@@ -1480,6 +1480,59 @@ void customerDetails(Customer c) {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                FutureBuilder<Map<String, String?>>(
+  future: FirebaseService.getCustomerPhotoPaths(c.id),
+  builder: (context, snapshot) {
+    if (!snapshot.hasData) {
+      return const Padding(
+        padding: EdgeInsets.all(8),
+        child: CircularProgressIndicator(),
+      );
+    }
+
+    final customerPath = snapshot.data!['customerPhoto'];
+    final nidPath = snapshot.data!['nidPhoto'];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (customerPath != null &&
+            File(customerPath).existsSync()) ...[
+          const Text(
+            'Customer Photo',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Image.file(
+            File(customerPath),
+            height: 150,
+            width: 150,
+            fit: BoxFit.cover,
+          ),
+          const SizedBox(height: 16),
+        ],
+
+        if (nidPath != null &&
+            File(nidPath).existsSync()) ...[
+          const Text(
+            'NID Photo',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Image.file(
+            File(nidPath),
+            height: 150,
+            width: 220,
+            fit: BoxFit.contain,
+          ),
+          const SizedBox(height: 16),
+        ],
+
+        const Divider(),
+      ],
+    );
+  },
+),
                 const Text(
                   'Customer Personal Information',
                   style: TextStyle(
