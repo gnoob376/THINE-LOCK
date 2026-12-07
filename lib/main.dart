@@ -678,7 +678,23 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   final ImagePicker imagePicker = ImagePicker();
+Future<String> saveImagePermanently(XFile image, String fileName) async {
+  final directory = await getApplicationDocumentsDirectory();
 
+  final photoDirectory = Directory(
+    '${directory.path}/customer_photos',
+  );
+
+  if (!await photoDirectory.exists()) {
+    await photoDirectory.create(recursive: true);
+  }
+
+  final filePath = '${photoDirectory.path}/$fileName';
+
+  final savedFile = await File(image.path).copy(filePath);
+
+  return savedFile.path;
+}
 Future<XFile?> pickCustomerImage({required bool fromCamera}) async {
   final XFile? image = await imagePicker.pickImage(
     source: fromCamera ? ImageSource.camera : ImageSource.gallery,
