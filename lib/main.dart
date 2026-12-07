@@ -305,7 +305,24 @@ static Future<void> saveCustomerPhotoPaths({
     value: jsonEncode(all),
   );
 }
-  
+ static Future<Map<String, String?>> getCustomerPhotoPaths(
+  String customerId,
+) async {
+  final raw = await storage.read(key: 'customerPhotoPaths');
+
+  if (raw == null) return {};
+
+  final all = Map<String, dynamic>.from(jsonDecode(raw));
+
+  final data = Map<String, dynamic>.from(
+    all[customerId] ?? {},
+  );
+
+  return {
+    'customerPhoto': data['customerPhoto'] as String?,
+    'nidPhoto': data['nidPhoto'] as String?,
+  };
+} 
 static Future<void> updateCustomer(Customer c) async {
   final url = Uri.parse(
     'https://firestore.googleapis.com/v1/projects/'
