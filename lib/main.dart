@@ -217,6 +217,8 @@ static Future<List<Customer>> getCustomers() async {
 
       nidNumber: value('nidNumber'),
       birthDate: value('birthDate'),
+      gender: value('gender'),
+      serviceType: value('serviceType'),
       fatherName: value('fatherName'),
       motherName: value('motherName'),
       currentAddress: value('currentAddress'),
@@ -256,6 +258,8 @@ static Future<String> addCustomer(Customer c) async {
         'nextDue': {'stringValue': c.nextDue.toIso8601String()},
         'nidNumber': {'stringValue': c.nidNumber},
         'birthDate': {'stringValue': c.birthDate},
+        'gender': {'stringValue': c.gender},
+        'serviceType': {'stringValue': c.serviceType},
         'fatherName': {'stringValue': c.fatherName},
         'motherName': {'stringValue': c.motherName},
         'currentAddress': {'stringValue': c.currentAddress},
@@ -336,6 +340,8 @@ static Future<void> updateCustomer(Customer c) async {
     '&updateMask.fieldPaths=nextDue'
     '&updateMask.fieldPaths=nidNumber'
     '&updateMask.fieldPaths=birthDate'
+    '&updateMask.fieldPaths=gender'
+    '&updateMask.fieldPaths=serviceType'
     '&updateMask.fieldPaths=fatherName'
     '&updateMask.fieldPaths=motherName'
     '&updateMask.fieldPaths=currentAddress'
@@ -366,6 +372,8 @@ static Future<void> updateCustomer(Customer c) async {
         'nextDue': {'stringValue': c.nextDue.toIso8601String()},
         'nidNumber': {'stringValue': c.nidNumber},
         'birthDate': {'stringValue': c.birthDate},
+        'gender': {'stringValue': c.gender},
+        'serviceType': {'stringValue': c.serviceType},
         'fatherName': {'stringValue': c.fatherName},
         'motherName': {'stringValue': c.motherName},
         'currentAddress': {'stringValue': c.currentAddress},
@@ -547,6 +555,8 @@ class Customer {
     required this.nextDue,
     this.nidNumber = '',
     this.birthDate = '',
+    this.gender = '',
+    this.serviceType = '',
     this.fatherName = '',
     this.motherName = '',
     this.currentAddress = '',
@@ -571,6 +581,8 @@ class Customer {
 
   final String nidNumber;
   final String birthDate;
+  final String gender;
+  final String serviceType;
   final String fatherName;
   final String motherName;
   final String currentAddress;
