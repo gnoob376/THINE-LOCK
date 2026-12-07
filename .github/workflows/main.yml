@@ -37,18 +37,26 @@ jobs:
       - name: Generate Android project
         run: flutter create --platforms=android .
 
-      - name: Add Internet Permission
+      
+      - name: Add Android Permissions
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
-          permission = '    <uses-permission android:name="android.permission.INTERNET" />\n'
-          if "android.permission.INTERNET" not in s:
-              s = s.replace("<application", permission + "    <application", 1)
+
+          permissions = [
+              '    <uses-permission android:name="android.permission.INTERNET" />\n',
+              '    <uses-permission android:name="android.permission.CAMERA" />\n',
+          ]
+
+          for permission in permissions:
+              if permission.strip() not in s:
+                  s = s.replace("<application", permission + "    <application", 1)
+
           p.write_text(s)
           PY
-          grep "android.permission.INTERNET" android/app/src/main/AndroidManifest.xml
+          grep "android.permission" android/app/src/main/AndroidManifest.xml
 
       - name: Install packages
         run: flutter pub get
