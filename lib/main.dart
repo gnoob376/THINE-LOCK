@@ -1138,8 +1138,10 @@ Row(
                         nomineePermanentAddress:
                             nomineePermanentAddress.text.trim(),
                       ),
-                    );
-                                        String? customerPhotoPath;
+                                        );
+
+                                        String? 
+                      customerPhotoPath;
                     String? nidPhotoPath;
 
                     if (customerPhoto != null) {
