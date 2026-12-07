@@ -284,7 +284,27 @@ static Future<String> addCustomer(Customer c) async {
 
   return documentName.split('/').last;
 }
+static Future<void> saveCustomerPhotoPaths({
+  required String customerId,
+  String? customerPhotoPath,
+  String? nidPhotoPath,
+}) async {
+  final raw = await storage.read(key: 'customerPhotoPaths');
 
+  final Map<String, dynamic> all = raw == null
+      ? {}
+      : Map<String, dynamic>.from(jsonDecode(raw));
+
+  all[customerId] = {
+    'customerPhoto': customerPhotoPath,
+    'nidPhoto': nidPhotoPath,
+  };
+
+  await storage.write(
+    key: 'customerPhotoPaths',
+    value: jsonEncode(all),
+  );
+}
   
 static Future<void> updateCustomer(Customer c) async {
   final url = Uri.parse(
@@ -1074,8 +1094,8 @@ Row(
                   }
 
                   try {
-                    await FirebaseService.addCustomer(
-                      Customer(
+  final customerId = await FirebaseService.addCustomer(
+    Customer(
                         name: name.text.trim(),
                         phone: phone.text.trim(),
                         device: device.text.trim(),
@@ -1101,6 +1121,28 @@ Row(
                         nomineePermanentAddress:
                             nomineePermanentAddress.text.trim(),
                       ),
+                    );
+                                        String? customerPhotoPath;
+                    String? nidPhotoPath;
+
+                    if (customerPhoto != null) {
+                      customerPhotoPath = await saveImagePermanently(
+                        customerPhoto!,
+                        '${customerId}_customer.jpg',
+                      );
+                    }
+
+                    if (nidPhoto != null) {
+                      nidPhotoPath = await saveImagePermanently(
+                        nidPhoto!,
+                        '${customerId}_nid.jpg',
+                      );
+                    }
+
+                    await FirebaseService.saveCustomerPhotoPaths(
+                      customerId: customerId,
+                      customerPhotoPath: customerPhotoPath,
+                      nidPhotoPath: nidPhotoPath,
                     );
 
                     if (!mounted) return;
