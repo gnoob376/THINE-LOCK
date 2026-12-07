@@ -277,6 +277,94 @@ static Future<void> addCustomer(Customer c) async {
     throw Exception('Save failed: ${response.body}');
   }
 }
+  
+static Future<void> updateCustomer(Customer c) async {
+  final url = Uri.parse(
+    'https://firestore.googleapis.com/v1/projects/'
+    '$firebaseProjectId/databases/(default)/documents/customers/${c.id}'
+    '?updateMask.fieldPaths=name'
+    '&updateMask.fieldPaths=phone'
+    '&updateMask.fieldPaths=device'
+    '&updateMask.fieldPaths=price'
+    '&updateMask.fieldPaths=downPayment'
+    '&updateMask.fieldPaths=monthly'
+    '&updateMask.fieldPaths=nextDue'
+    '&updateMask.fieldPaths=nidNumber'
+    '&updateMask.fieldPaths=birthDate'
+    '&updateMask.fieldPaths=fatherName'
+    '&updateMask.fieldPaths=motherName'
+    '&updateMask.fieldPaths=currentAddress'
+    '&updateMask.fieldPaths=permanentAddress'
+    '&updateMask.fieldPaths=monthlyIncome'
+    '&updateMask.fieldPaths=nomineeName'
+    '&updateMask.fieldPaths=nomineePhone'
+    '&updateMask.fieldPaths=nomineeNid'
+    '&updateMask.fieldPaths=nomineeRelation'
+    '&updateMask.fieldPaths=nomineeCurrentAddress'
+    '&updateMask.fieldPaths=nomineePermanentAddress',
+  );
+
+  final response = await http.patch(
+    url,
+    headers: {
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+    },
+    body: jsonEncode({
+      'fields': {
+        'name': {'stringValue': c.name},
+        'phone': {'stringValue': c.phone},
+        'device': {'stringValue': c.device},
+        'price': {'stringValue': c.price.toString()},
+        'downPayment': {'stringValue': c.downPayment.toString()},
+        'monthly': {'stringValue': c.monthly.toString()},
+        'nextDue': {'stringValue': c.nextDue.toIso8601String()},
+        'nidNumber': {'stringValue': c.nidNumber},
+        'birthDate': {'stringValue': c.birthDate},
+        'fatherName': {'stringValue': c.fatherName},
+        'motherName': {'stringValue': c.motherName},
+        'currentAddress': {'stringValue': c.currentAddress},
+        'permanentAddress': {'stringValue': c.permanentAddress},
+        'monthlyIncome': {'stringValue': c.monthlyIncome},
+        'nomineeName': {'stringValue': c.nomineeName},
+        'nomineePhone': {'stringValue': c.nomineePhone},
+        'nomineeNid': {'stringValue': c.nomineeNid},
+        'nomineeRelation': {'stringValue': c.nomineeRelation},
+        'nomineeCurrentAddress': {
+          'stringValue': c.nomineeCurrentAddress,
+        },
+        'nomineePermanentAddress': {
+          'stringValue': c.nomineePermanentAddress,
+        },
+      },
+    }),
+  );
+
+  if (response.statusCode != 200) {
+    throw Exception('Customer Update failed: ${response.body}');
+  }
+}
+
+static Future<void> deleteCustomer({
+  required String id,
+}) async {
+  final url = Uri.parse(
+    'https://firestore.googleapis.com/v1/projects/'
+    '$firebaseProjectId/databases/(default)/documents/customers/$id',
+  );
+
+  final response = await http.delete(
+    url,
+    headers: {
+      'Authorization': 'Bearer $token',
+    },
+  );
+
+  if (response.statusCode != 200) {
+    throw Exception('Customer Delete failed: ${response.body}');
+  }
+}
+
   static Future<void> addProduct({
   required String modelName,
   required String ram,
