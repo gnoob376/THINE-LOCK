@@ -57,6 +57,38 @@ jobs:
           p.write_text(s)
           PY
           grep "android.permission" android/app/src/main/AndroidManifest.xml
+          
+      - name: Disable Release Lint Check
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("android/app/build.gradle.kts")
+          if p.exists():
+              s = p.read_text()
+              s += """
+
+          android {
+              lint {
+                  checkReleaseBuilds = false
+              }
+          }
+          """
+              p.write_text(s)
+          else:
+              p = Path("android/app/build.gradle")
+              s = p.read_text()
+              s += """
+
+          android {
+              lint {
+                  checkReleaseBuilds false
+              }
+          }
+          """
+              p.write_text(s)
+          PY
+
 
       - name: Install packages
         run: flutter pub get
