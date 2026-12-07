@@ -1,6 +1,9 @@
 
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -673,6 +676,20 @@ class DashboardPage extends StatefulWidget {
 }
 
 class _DashboardPageState extends State<DashboardPage> {
+  final ImagePicker imagePicker = ImagePicker();
+
+Future<XFile?> pickCustomerImage({required bool fromCamera}) async {
+  final XFile? image = await imagePicker.pickImage(
+    source: fromCamera ? ImageSource.camera : ImageSource.gallery,
+    imageQuality: 85,
+  );
+
+  if (image != null && fromCamera) {
+    await Gal.putImage(image.path);
+  }
+
+  return image;
+}
   static const Color navy = Color(0xFF14233F);
   static const Color gold = Color(0xFFE8A83E);
 
@@ -810,6 +827,9 @@ Future<void> addCustomer() async {
   final price = TextEditingController();
   final down = TextEditingController();
   final monthly = TextEditingController();
+  
+  XFile? customerPhoto;
+XFile? nidPhoto;
 
   DateTime dueDate = DateTime.now().add(
     const Duration(days: 30),
@@ -844,6 +864,79 @@ Future<void> addCustomer() async {
                     _input(birthDate, 'Date of Birth (DD-MM-YYYY)'),
                     _input(father, 'Father Name'),
                     _input(mother, 'Mother Name'),
+                  
+const SizedBox(height: 12),
+const Text(
+  '4. Customer Photo',
+  style: TextStyle(fontWeight: FontWeight.bold),
+),
+if (customerPhoto != null)
+  Image.file(
+    File(customerPhoto!.path),
+    height: 120,
+    width: 120,
+    fit: BoxFit.cover,
+  ),
+Row(
+  children: [
+    TextButton.icon(
+      onPressed: () async {
+        final image = await pickCustomerImage(fromCamera: true);
+        if (image != null) {
+          refreshDialog(() => customerPhoto = image);
+        }
+      },
+      icon: const Icon(Icons.camera_alt),
+      label: const Text('Camera'),
+    ),
+    TextButton.icon(
+      onPressed: () async {
+        final image = await pickCustomerImage(fromCamera: false);
+        if (image != null) {
+          refreshDialog(() => customerPhoto = image);
+        }
+      },
+      icon: const Icon(Icons.photo),
+      label: const Text('Gallery'),
+    ),
+  ],
+),
+const Divider(height: 28),
+const Text(
+  '5. NID Photo',
+  style: TextStyle(fontWeight: FontWeight.bold),
+),
+if (nidPhoto != null)
+  Image.file(
+    File(nidPhoto!.path),
+    height: 120,
+    width: 180,
+    fit: BoxFit.cover,
+  ),
+Row(
+  children: [
+    TextButton.icon(
+      onPressed: () async {
+        final image = await pickCustomerImage(fromCamera: true);
+        if (image != null) {
+          refreshDialog(() => nidPhoto = image);
+        }
+      },
+      icon: const Icon(Icons.camera_alt),
+      label: const Text('Camera'),
+    ),
+    TextButton.icon(
+      onPressed: () async {
+        final image = await pickCustomerImage(fromCamera: false);
+        if (image != null) {
+          refreshDialog(() => nidPhoto = image);
+        }
+      },
+      icon: const Icon(Icons.photo),
+      label: const Text('Gallery'),
+    ),
+  ],
+),
 
                     const Divider(height: 28),
 
