@@ -927,6 +927,244 @@ Future<void> addCustomer() async {
   );
 }
 
+Future<void> editCustomer(Customer c) async {
+  final name = TextEditingController(text: c.name);
+  final phone = TextEditingController(text: c.phone);
+  final nid = TextEditingController(text: c.nidNumber);
+  final birthDate = TextEditingController(text: c.birthDate);
+  final father = TextEditingController(text: c.fatherName);
+  final mother = TextEditingController(text: c.motherName);
+  final currentAddress = TextEditingController(text: c.currentAddress);
+  final permanentAddress = TextEditingController(text: c.permanentAddress);
+  final income = TextEditingController(text: c.monthlyIncome);
+
+  final nomineeName = TextEditingController(text: c.nomineeName);
+  final nomineePhone = TextEditingController(text: c.nomineePhone);
+  final nomineeNid = TextEditingController(text: c.nomineeNid);
+  final nomineeRelation = TextEditingController(text: c.nomineeRelation);
+  final nomineeCurrentAddress =
+      TextEditingController(text: c.nomineeCurrentAddress);
+  final nomineePermanentAddress =
+      TextEditingController(text: c.nomineePermanentAddress);
+
+  final device = TextEditingController(text: c.device);
+  final price = TextEditingController(text: c.price.toString());
+  final down = TextEditingController(text: c.downPayment.toString());
+  final monthly = TextEditingController(text: c.monthly.toString());
+
+  DateTime dueDate = c.nextDue;
+
+  await showDialog(
+    context: context,
+    builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (context, refreshDialog) {
+          return AlertDialog(
+            title: const Text('Edit Customer'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '1. Customer Personal Information',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF14233F),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _input(name, 'Customer Full Name'),
+                    _input(phone, 'Phone Number', number: true),
+                    _input(nid, 'NID Number', number: true),
+                    _input(birthDate, 'Date of Birth'),
+                    _input(father, 'Father Name'),
+                    _input(mother, 'Mother Name'),
+
+                    const Divider(height: 28),
+
+                    const Text(
+                      '2. Address & Income',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF14233F),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _input(currentAddress, 'Current Address'),
+                    _input(permanentAddress, 'Permanent Address'),
+                    _input(income, 'Monthly Income', number: true),
+
+                    const Divider(height: 28),
+
+                    const Text(
+                      '3. Nominee Information',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF14233F),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _input(nomineeName, 'Nominee Full Name'),
+                    _input(nomineePhone, 'Nominee Phone', number: true),
+                    _input(nomineeNid, 'Nominee NID Number', number: true),
+                    _input(nomineeRelation, 'Relation with Customer'),
+                    _input(nomineeCurrentAddress, 'Nominee Current Address'),
+                    _input(nomineePermanentAddress, 'Nominee Permanent Address'),
+
+                    const Divider(height: 28),
+
+                    const Text(
+                      '4. Device & Installment Information',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF14233F),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _input(device, 'Device / Model'),
+                    _input(price, 'Total Price', number: true),
+                    _input(down, 'Down Payment', number: true),
+                    _input(monthly, 'Monthly Installment', number: true),
+
+                    const SizedBox(height: 12),
+
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: dueDate,
+                          firstDate: DateTime(2024),
+                          lastDate: DateTime(2100),
+                        );
+
+                        if (picked != null) {
+                          refreshDialog(() => dueDate = picked);
+                        }
+                      },
+                      icon: const Icon(Icons.calendar_month),
+                      label: Text(
+                        'Next Due: ${DateFormat('dd MMM yyyy').format(dueDate)}',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: navy,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () async {
+                  if (name.text.trim().isEmpty ||
+                      phone.text.trim().isEmpty ||
+                      device.text.trim().isEmpty) {
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Please fill required fields'),
+                      ),
+                    );
+                    return;
+                  }
+
+                  final p = double.tryParse(price.text) ?? 0;
+                  final d = double.tryParse(down.text) ?? 0;
+                  final m = double.tryParse(monthly.text) ?? 0;
+
+                  if (p <= 0 || d < 0 || d > p || m < 0) {
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Please check the amount values'),
+                      ),
+                    );
+                    return;
+                  }
+
+                  try {
+                    await FirebaseService.updateCustomer(
+                      Customer(
+                        id: c.id,
+                        name: name.text.trim(),
+                        phone: phone.text.trim(),
+                        device: device.text.trim(),
+                        price: p,
+                        downPayment: d,
+                        monthly: m,
+                        nextDue: dueDate,
+                        nidNumber: nid.text.trim(),
+                        birthDate: birthDate.text.trim(),
+                        fatherName: father.text.trim(),
+                        motherName: mother.text.trim(),
+                        currentAddress: currentAddress.text.trim(),
+                        permanentAddress: permanentAddress.text.trim(),
+                        monthlyIncome: income.text.trim(),
+                        nomineeName: nomineeName.text.trim(),
+                        nomineePhone: nomineePhone.text.trim(),
+                        nomineeNid: nomineeNid.text.trim(),
+                        nomineeRelation: nomineeRelation.text.trim(),
+                        nomineeCurrentAddress:
+                            nomineeCurrentAddress.text.trim(),
+                        nomineePermanentAddress:
+                            nomineePermanentAddress.text.trim(),
+                      ),
+                    );
+
+                    if (!mounted) return;
+
+                    Navigator.pop(dialogContext);
+                    await loadCustomers();
+
+                    if (!mounted) return;
+
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Customer updated successfully'),
+                      ),
+                    );
+                  } catch (e) {
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      SnackBar(content: Text('Update failed: $e')),
+                    );
+                  }
+                },
+                child: const Text('Update Customer'),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+
+  name.dispose();
+  phone.dispose();
+  nid.dispose();
+  birthDate.dispose();
+  father.dispose();
+  mother.dispose();
+  currentAddress.dispose();
+  permanentAddress.dispose();
+  income.dispose();
+  nomineeName.dispose();
+  nomineePhone.dispose();
+  nomineeNid.dispose();
+  nomineeRelation.dispose();
+  nomineeCurrentAddress.dispose();
+  nomineePermanentAddress.dispose();
+  device.dispose();
+  price.dispose();
+  down.dispose();
+  monthly.dispose();
+}
+
 
 
 Widget customerTile(Customer c) {
@@ -1055,12 +1293,81 @@ void customerDetails(Customer c) {
             ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
+        
+actions: [
+  TextButton(
+    onPressed: () => Navigator.pop(dialogContext),
+    child: const Text('Close'),
+  ),
+  TextButton.icon(
+    onPressed: () {
+      Navigator.pop(dialogContext);
+      editCustomer(c);
+    },
+    icon: const Icon(Icons.edit, color: Colors.blue),
+    label: const Text(
+      'Edit',
+      style: TextStyle(color: Colors.blue),
+    ),
+  ),
+  TextButton.icon(
+    onPressed: () async {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (confirmContext) => AlertDialog(
+          title: const Text('Delete Customer?'),
+          content: Text(
+            'Are you sure you want to delete ${c.name}?',
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(confirmContext, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(confirmContext, true),
+              child: const Text(
+                'Delete',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        ),
+      );
+
+      if (confirm != true) return;
+
+      try {
+        await FirebaseService.deleteCustomer(id: c.id);
+
+        if (!mounted) return;
+
+        Navigator.pop(context);
+        await loadCustomers();
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Customer deleted successfully'),
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Delete failed: $e')),
+        );
+      }
+    },
+    icon: const Icon(Icons.delete, color: Colors.red),
+    label: const Text(
+      'Delete',
+      style: TextStyle(color: Colors.red),
+    ),
+  ),
+],
+
       );
     },
   );
