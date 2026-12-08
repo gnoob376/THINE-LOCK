@@ -1186,21 +1186,36 @@ if (currentStep == 2) ...[
 
   const SizedBox(height: 16),
 
-  SizedBox(
-    width: double.infinity,
-    child: ElevatedButton(
-      onPressed: () {
-        refreshDialog(() {
-          down.text = downPaymentAmount().toStringAsFixed(0);
-          monthly.text = (
-            (loanAmount() + hirePurchaseFee()) / selectedDuration
-          ).toStringAsFixed(0);
-          currentStep = 3;
-        });
-      },
-      child: const Text('Continue to Customer Information'),
+  
+Row(
+  children: [
+    Expanded(
+      child: OutlinedButton(
+        onPressed: () {
+          refreshDialog(() {
+            currentStep = 1;
+          });
+        },
+        child: const Text('Back'),
+      ),
     ),
-  ),
+    const SizedBox(width: 12),
+    Expanded(
+      child: ElevatedButton(
+        onPressed: () {
+          refreshDialog(() {
+            down.text = downPaymentAmount().toStringAsFixed(0);
+            monthly.text = (
+              (loanAmount() + hirePurchaseFee()) / selectedDuration
+            ).toStringAsFixed(0);
+            currentStep = 3;
+          });
+        },
+        child: const Text('Continue'),
+      ),
+    ),
+  ],
+),
 ],
         
                     if (currentStep == 3) ...[
