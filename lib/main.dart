@@ -1291,6 +1291,9 @@ Future<void> editCustomer(Customer c) async {
 
   DateTime dueDate = c.nextDue;
 
+  String gender = c.gender;
+  String serviceType = c.serviceType;
+
   await showDialog(
     context: context,
     builder: (dialogContext) {
@@ -1451,6 +1454,8 @@ Future<void> editCustomer(Customer c) async {
                             nomineeCurrentAddress.text.trim(),
                         nomineePermanentAddress:
                             nomineePermanentAddress.text.trim(),
+                        gender: gender,
+                        serviceType: serviceType,
                       ),
                     );
 
