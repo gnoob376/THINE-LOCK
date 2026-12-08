@@ -288,10 +288,12 @@ static Future<String> addCustomer(Customer c) async {
 
   return documentName.split('/').last;
 }
+  
 static Future<void> saveCustomerPhotoPaths({
   required String customerId,
   String? customerPhotoPath,
-  String? nidPhotoPath,
+  String? nidFrontPhotoPath,
+  String? nidBackPhotoPath,
 }) async {
   final raw = await storage.read(key: 'customerPhotoPaths');
 
@@ -301,7 +303,8 @@ static Future<void> saveCustomerPhotoPaths({
 
   all[customerId] = {
     'customerPhoto': customerPhotoPath,
-    'nidPhoto': nidPhotoPath,
+    'nidFrontPhoto': nidFrontPhotoPath,
+    'nidBackPhoto': nidBackPhotoPath,
   };
 
   await storage.write(
@@ -309,7 +312,8 @@ static Future<void> saveCustomerPhotoPaths({
     value: jsonEncode(all),
   );
 }
- static Future<Map<String, String?>> getCustomerPhotoPaths(
+
+static Future<Map<String, String?>> getCustomerPhotoPaths(
   String customerId,
 ) async {
   final raw = await storage.read(key: 'customerPhotoPaths');
@@ -325,8 +329,11 @@ static Future<void> saveCustomerPhotoPaths({
   return {
     'customerPhoto': data['customerPhoto'] as String?,
     'nidPhoto': data['nidPhoto'] as String?,
+    'nidFrontPhoto': data['nidFrontPhoto'] as String?,
+    'nidBackPhoto': data['nidBackPhoto'] as String?,
   };
-} 
+}
+
 static Future<void> updateCustomer(Customer c) async {
   final url = Uri.parse(
     'https://firestore.googleapis.com/v1/projects/'
