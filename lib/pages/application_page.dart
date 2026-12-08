@@ -1,5 +1,12 @@
 
+import 'dart:io';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:gal/gal.dart';
+import 'package:intl/intl.dart';
+
 import '../models/customer.dart';
 import '../services/firebase_service.dart';
 
@@ -15,6 +22,7 @@ class _ApplicationPageState extends State<ApplicationPage> {
   static const Color red = Color(0xFFD32F2F);
 
   final _formKey = GlobalKey<FormState>();
+  final ImagePicker _picker = ImagePicker();
 
   int currentStep = 0;
   int downPaymentPercent = 20;
@@ -22,10 +30,15 @@ class _ApplicationPageState extends State<ApplicationPage> {
 
   bool isLoading = false;
   bool isSaving = false;
+  bool isTakingPhoto = false;
 
   String? selectedProductId;
 
   List<Map<String, String>> products = [];
+
+  XFile? customerPhoto;
+  XFile? nidFrontPhoto;
+  XFile? nidBackPhoto;
 
   final name = TextEditingController();
   final phone = TextEditingController();
@@ -117,21 +130,18 @@ class _ApplicationPageState extends State<ApplicationPage> {
         0;
   }
 
-  double get downPaymentAmount {
-    return cashPrice * downPaymentPercent / 100;
-  }
+  double get downPaymentAmount =>
+      cashPrice * downPaymentPercent / 100;
 
-  double get loanAmount {
-    return cashPrice - downPaymentAmount;
-  }
+  double get loanAmount => cashPrice - downPaymentAmount;
 
-  double get securityDeposit {
-    return cashPrice * 0.05;
-  }
+  double get securityDeposit => cashPrice * 0.05;
 
-  double get hirePurchaseFee {
-    return loanAmount * (duration == 3 ? 0.20 : 0.35);
-  }
+  double get initialPayment =>
+      downPaymentAmount + securityDeposit;
+
+  double get hirePurchaseFee =>
+      loanAmount * (duration == 3 ? 0.20 : 0.35);
 
   double get monthlyInstallment {
     if (duration == 0) return 0;
@@ -139,14 +149,87 @@ class _ApplicationPageState extends State<ApplicationPage> {
   }
 
   double get finalInstallment {
-    return (monthlyInstallment - securityDeposit).clamp(
-      0.0,
-      double.infinity,
-    );
+    return max(0, monthlyInstallment - securityDeposit);
   }
 
-  String money(double amount) {
-    return amount.toStringAsFixed(2);
+  String money(double amount) => amount.toStringAsFixed(2);
+
+  DateTime? get selectedDueDate {
+    try {
+      return DateFormat('dd/MM/yyyy').parseStrict(nextDue.text.trim());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  DateTime addMonths(DateTime date, int months) {
+    final monthIndex = date.month - 1 + months;
+    final year = date.year + monthIndex ~/ 12;
+    final month = monthIndex % 12 + 1;
+    final day = min(
+      date.day,
+      DateUtils.getDaysInMonth(year, month),
+    );
+
+    return DateTime(year, month, day);
+  }
+
+  Future<void> loadPhoto(String type) async {
+    if (isTakingPhoto) return;
+
+    setState(() => isTakingPhoto = true);
+
+    try {
+      final hasAccess = await Gal.hasAccess(toAlbum: true);
+
+      if (!hasAccess) {
+        final granted = await Gal.requestAccess(toAlbum: true);
+
+        if (!granted) {
+          throw Exception('Gallery permission is required.');
+        }
+      }
+
+      final file = await _picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 85,
+      );
+
+      if (file == null) return;
+
+      await Gal.putImage(
+        file.path,
+        album: 'THINE LOCK',
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        if (type == 'customer') {
+          customerPhoto = file;
+        } else if (type == 'front') {
+          nidFrontPhoto = file;
+        } else {
+          nidBackPhoto = file;
+        }
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Photo saved to THINE LOCK album.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Photo error: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => isTakingPhoto = false);
+      }
+    }
   }
 
   Widget sectionTitle(String title) {
@@ -169,6 +252,8 @@ class _ApplicationPageState extends State<ApplicationPage> {
     bool requiredField = false,
     TextInputType keyboardType = TextInputType.text,
     int maxLines = 1,
+    ValueChanged<String>? onChanged,
+    String? Function(String?)? customValidator,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -176,20 +261,22 @@ class _ApplicationPageState extends State<ApplicationPage> {
         controller: controller,
         keyboardType: keyboardType,
         maxLines: maxLines,
+        onChanged: onChanged,
         decoration: InputDecoration(
           labelText: label,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(11),
           ),
         ),
-        validator: requiredField
-            ? (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return '$label is required';
-                }
-                return null;
-              }
-            : null,
+        validator: customValidator ??
+            (requiredField
+                ? (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return '$label is required';
+                    }
+                    return null;
+                  }
+                : null),
       ),
     );
   }
@@ -213,125 +300,6 @@ class _ApplicationPageState extends State<ApplicationPage> {
         items: items,
         onChanged: onChanged,
       ),
-    );
-  }
-
-  Widget stepOne() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        sectionTitle('Customer Information'),
-        inputField('Customer Name', name, requiredField: true),
-        inputField(
-          'Mobile Number',
-          phone,
-          requiredField: true,
-          keyboardType: TextInputType.phone,
-        ),
-        inputField('NID Number', nid),
-        inputField('Date of Birth', birthDate),
-        dropdownField<String>(
-          label: 'Gender',
-          value: gender.text.isEmpty ? null : gender.text,
-          items: const [
-            DropdownMenuItem(value: 'Male', child: Text('Male')),
-            DropdownMenuItem(value: 'Female', child: Text('Female')),
-            DropdownMenuItem(value: 'Other', child: Text('Other')),
-          ],
-          onChanged: (value) {
-            setState(() => gender.text = value ?? '');
-          },
-        ),
-        inputField('Father Name', father),
-        inputField('Mother Name', mother),
-      ],
-    );
-  }
-
-  Widget stepTwo() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        sectionTitle('HONOR Device & Installment'),
-
-        if (isLoading)
-          const Center(child: CircularProgressIndicator())
-        else if (products.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 16),
-            child: Text(
-              'No HONOR products found. Add a product first.',
-              style: TextStyle(color: red),
-            ),
-          )
-        else
-          dropdownField<String>(
-            label: 'Select HONOR Model',
-            value: selectedProductId,
-            items: products.map((product) {
-              return DropdownMenuItem<String>(
-                value: product['id'],
-                child: Text(
-                  '${product['modelName']} '
-                  '(${product['ram']}/${product['storage']})',
-                ),
-              );
-            }).toList(),
-            onChanged: (value) {
-              setState(() {
-                selectedProductId = value;
-                price.text = selectedProduct?['cashPrice'] ?? '0';
-              });
-            },
-          ),
-
-        inputField('Cash Price (৳)', price, requiredField: true,
-            keyboardType: TextInputType.number),
-
-        dropdownField<int>(
-          label: 'Down Payment',
-          value: downPaymentPercent,
-          items: const [
-            DropdownMenuItem(value: 20, child: Text('20%')),
-            DropdownMenuItem(value: 30, child: Text('30%')),
-            DropdownMenuItem(value: 40, child: Text('40%')),
-            DropdownMenuItem(value: 50, child: Text('50%')),
-          ],
-          onChanged: (value) {
-            setState(() => downPaymentPercent = value ?? 20);
-          },
-        ),
-
-        dropdownField<int>(
-          label: 'Installment Duration',
-          value: duration,
-          items: const [
-            DropdownMenuItem(value: 3, child: Text('3 Months')),
-            DropdownMenuItem(value: 6, child: Text('6 Months')),
-          ],
-          onChanged: (value) {
-            setState(() => duration = value ?? 3);
-          },
-        ),
-
-        inputField(
-          'Next Due Date (e.g. 10/01/2027)',
-          nextDue,
-          requiredField: true,
-        ),
-
-        const Divider(height: 25),
-        sectionTitle('Installment Calculation'),
-
-        calculationRow('Cash Price', cashPrice),
-        calculationRow('Down Payment', downPaymentAmount),
-        calculationRow('Loan Amount', loanAmount),
-        calculationRow('Security Deposit (5%)', securityDeposit),
-        calculationRow('Hire Purchase Fee', hirePurchaseFee),
-        calculationRow('Monthly Installment', monthlyInstallment),
-        calculationRow('Final Installment', finalInstallment,
-            highlight: true),
-      ],
     );
   }
 
@@ -367,23 +335,416 @@ class _ApplicationPageState extends State<ApplicationPage> {
     );
   }
 
+  Widget photoTile(
+    String title,
+    XFile? photo,
+    VoidCallback onTap,
+  ) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 15),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey.shade400),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 15,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (photo != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.file(
+                File(photo.path),
+                height: 150,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            )
+          else
+            Container(
+              height: 90,
+              width: double.infinity,
+              alignment: Alignment.center,
+              color: Colors.grey.shade100,
+              child: const Icon(
+                Icons.camera_alt,
+                size: 35,
+                color: Colors.grey,
+              ),
+            ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: isTakingPhoto ? null : onTap,
+              icon: const Icon(Icons.camera_alt),
+              label: Text(
+                photo == null ? 'Take Photo' : 'Retake Photo',
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // STEP 1: DEVICE & FINANCE
+
+  Widget stepOne() {
+    final dueDate = selectedDueDate;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        sectionTitle('HONOR Device & Finance'),
+
+        if (isLoading)
+          const Center(child: CircularProgressIndicator())
+        else if (products.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 16),
+            child: Text(
+              'No HONOR products found. Add a product first.',
+              style: TextStyle(color: red),
+            ),
+          )
+        else
+          dropdownField<String>(
+            label: 'Select HONOR Model',
+            value: selectedProductId,
+            items: products.map((product) {
+              return DropdownMenuItem<String>(
+                value: product['id'],
+                child: Text(
+                  '${product['modelName']} '
+                  '(${product['ram']}/${product['storage']})',
+                ),
+              );
+            }).toList(),
+            onChanged: (value) {
+              setState(() {
+                selectedProductId = value;
+                price.text =
+                    selectedProduct?['cashPrice'] ?? '0';
+              });
+            },
+          ),
+
+        if (selectedProduct != null)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: blue.withValues(alpha: 0.07),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '${selectedProduct!['modelName']}  |  '
+              '${selectedProduct!['ram']} RAM  |  '
+              '${selectedProduct!['storage']} Storage',
+              style: const TextStyle(
+                color: blue,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+
+        inputField(
+          'Cash Price (৳)',
+          price,
+          requiredField: true,
+          keyboardType: TextInputType.number,
+          onChanged: (_) => setState(() {}),
+        ),
+
+        dropdownField<int>(
+          label: 'Down Payment',
+          value: downPaymentPercent,
+          items: const [
+            DropdownMenuItem(value: 20, child: Text('20%')),
+            DropdownMenuItem(value: 30, child: Text('30%')),
+            DropdownMenuItem(value: 40, child: Text('40%')),
+            DropdownMenuItem(value: 50, child: Text('50%')),
+          ],
+          onChanged: (value) {
+            setState(() => downPaymentPercent = value ?? 20);
+          },
+        ),
+
+        dropdownField<int>(
+          label: 'Installment Duration',
+          value: duration,
+          items: const [
+            DropdownMenuItem(value: 3, child: Text('3 Months')),
+            DropdownMenuItem(value: 6, child: Text('6 Months')),
+          ],
+          onChanged: (value) {
+            setState(() => duration = value ?? 3);
+          },
+        ),
+
+        inputField(
+          'Next Due Date (e.g. 10/01/2027)',
+          nextDue,
+          requiredField: true,
+          onChanged: (_) => setState(() {}),
+          customValidator: (value) {
+            if (value == null || value.trim().isEmpty) {
+              return 'Next Due Date is required';
+            }
+            if (selectedDueDate == null) {
+              return 'Use date format DD/MM/YYYY';
+            }
+            return null;
+          },
+        ),
+
+        const Divider(height: 25),
+        sectionTitle('Installment Calculation'),
+
+        calculationRow('Cash Price', cashPrice),
+        calculationRow('Down Payment', downPaymentAmount),
+        calculationRow('Loan Amount', loanAmount),
+        calculationRow('Security Deposit (5%)', securityDeposit),
+
+        calculationRow(
+          'Initial Payment',
+          initialPayment,
+          highlight: true,
+        ),
+
+        calculationRow('Hire Purchase Fee', hirePurchaseFee),
+        calculationRow('Monthly Installment', monthlyInstallment),
+        calculationRow(
+          'Final Installment',
+          finalInstallment,
+          highlight: true,
+        ),
+
+        const Divider(height: 30),
+
+        sectionTitle('Hire Purchase Payment Schedule'),
+
+        if (dueDate == null)
+          const Text(
+            'Enter a valid Next Due Date to see the payment schedule.',
+            style: TextStyle(color: Colors.grey),
+          )
+        else if (cashPrice <= 0)
+          const Text(
+            'Enter Cash Price to calculate the schedule.',
+            style: TextStyle(color: Colors.grey),
+          )
+        else
+          Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.grey.shade300),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: blue.withValues(alpha: 0.08),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'Payment Schedule',
+                    style: TextStyle(
+                      color: blue,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 1,
+                        child: Text(
+                          '#',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          'Payment Date',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          'Amount',
+                          textAlign: TextAlign.end,
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                ...List.generate(duration, (index) {
+                  final date = addMonths(dueDate, index);
+                  final amount = index == duration - 1
+                      ? finalInstallment
+                      : monthlyInstallment;
+
+                  return Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            Expanded(child: Text('${index + 1}')),
+                            Expanded(
+                              flex: 3,
+                              child: Text(
+                                DateFormat('dd-MM-yyyy').format(date),
+                              ),
+                            ),
+                            Expanded(
+                              flex: 2,
+                              child: Text(
+                                '৳${money(amount)}',
+                                textAlign: TextAlign.end,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: blue,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (index != duration - 1)
+                        const Divider(height: 1),
+                    ],
+                  );
+                }),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  // STEP 2: CUSTOMER INFORMATION
+
+  Widget stepTwo() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        sectionTitle('Customer Information'),
+
+        inputField('Customer Name', name, requiredField: true),
+
+        inputField(
+          'Mobile Number',
+          phone,
+          requiredField: true,
+          keyboardType: TextInputType.phone,
+        ),
+
+        inputField('NID Number', nid),
+
+        inputField('Date of Birth', birthDate),
+
+        dropdownField<String>(
+          label: 'Gender',
+          value: gender.text.isEmpty ? null : gender.text,
+          items: const [
+            DropdownMenuItem(value: 'Male', child: Text('Male')),
+            DropdownMenuItem(value: 'Female', child: Text('Female')),
+            DropdownMenuItem(value: 'Other', child: Text('Other')),
+          ],
+          onChanged: (value) {
+            setState(() => gender.text = value ?? '');
+          },
+        ),
+
+        inputField('Father Name', father),
+        inputField('Mother Name', mother),
+
+        const Divider(height: 30),
+
+        sectionTitle('Customer & NID Photos'),
+
+        const Text(
+          'Take clear photos of the customer and both sides of the NID.',
+          style: TextStyle(color: Colors.grey),
+        ),
+
+        const SizedBox(height: 12),
+
+        photoTile(
+          '1. Customer Photo',
+          customerPhoto,
+          () => loadPhoto('customer'),
+        ),
+
+        photoTile(
+          '2. NID Card - Front Side',
+          nidFrontPhoto,
+          () => loadPhoto('front'),
+        ),
+
+        photoTile(
+          '3. NID Card - Back Side',
+          nidBackPhoto,
+          () => loadPhoto('back'),
+        ),
+
+        const Text(
+          'Photos are saved in the phone gallery under THINE LOCK album. '
+          'They are not uploaded to Firebase.',
+          style: TextStyle(
+            fontSize: 12,
+            color: Colors.grey,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // STEP 3: ADDRESS
+
   Widget stepThree() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         sectionTitle('Address & Personal Information'),
+
         inputField(
           'Current Address',
           currentAddress,
           requiredField: true,
           maxLines: 3,
         ),
+
         inputField(
           'Permanent Address',
           permanentAddress,
           requiredField: true,
           maxLines: 3,
         ),
+
         inputField(
           'Monthly Income (৳)',
           monthlyIncome,
@@ -393,25 +754,37 @@ class _ApplicationPageState extends State<ApplicationPage> {
     );
   }
 
+  // STEP 4: NOMINEE
+
   Widget stepFour() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         sectionTitle('Nominee Information'),
-        inputField('Nominee Name', nomineeName, requiredField: true),
+
+        inputField(
+          'Nominee Name',
+          nomineeName,
+          requiredField: true,
+        ),
+
         inputField(
           'Nominee Phone',
           nomineePhone,
           requiredField: true,
           keyboardType: TextInputType.phone,
         ),
+
         inputField('Nominee NID', nomineeNid),
+
         inputField('Relationship', nomineeRelation),
+
         inputField(
           'Nominee Current Address',
           nomineeCurrentAddress,
           maxLines: 3,
         ),
+
         inputField(
           'Nominee Permanent Address',
           nomineePermanentAddress,
@@ -428,6 +801,17 @@ class _ApplicationPageState extends State<ApplicationPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please select a valid HONOR product.'),
+        ),
+      );
+      return;
+    }
+
+    if (customerPhoto == null ||
+        nidFrontPhoto == null ||
+        nidBackPhoto == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please take all three customer and NID photos.'),
         ),
       );
       return;
@@ -499,8 +883,8 @@ class _ApplicationPageState extends State<ApplicationPage> {
     ];
 
     final stepTitles = [
-      'Customer',
       'Device & Finance',
+      'Customer',
       'Address',
       'Nominee',
     ];
@@ -525,15 +909,19 @@ class _ApplicationPageState extends State<ApplicationPage> {
                       children: [
                         CircleAvatar(
                           radius: 16,
-                          backgroundColor: active ? blue : Colors.grey,
+                          backgroundColor:
+                              active ? blue : Colors.grey,
                           child: Text(
                             '${index + 1}',
-                            style: const TextStyle(color: Colors.white),
+                            style: const TextStyle(
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 5),
                         Text(
                           stepTitles[index],
+                          textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 11,
                             color: active ? blue : Colors.grey,
@@ -546,6 +934,7 @@ class _ApplicationPageState extends State<ApplicationPage> {
                 }),
               ),
             ),
+
             Expanded(
               child: Form(
                 key: _formKey,
@@ -555,6 +944,7 @@ class _ApplicationPageState extends State<ApplicationPage> {
                 ),
               ),
             ),
+
             Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -570,32 +960,59 @@ class _ApplicationPageState extends State<ApplicationPage> {
                         child: const Text('Back'),
                       ),
                     ),
-                  if (currentStep > 0) const SizedBox(width: 12),
+
+                  if (currentStep > 0)
+                    const SizedBox(width: 12),
+
                   Expanded(
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: currentStep == 3 ? red : blue,
+                        backgroundColor:
+                            currentStep == 3 ? red : blue,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                        ),
                       ),
                       onPressed: isSaving
                           ? null
                           : () {
-                              if (currentStep < 3) {
-                                if (!_formKey.currentState!.validate()) {
-                                  return;
-                                }
+                              if (!_formKey.currentState!.validate()) {
+                                return;
+                              }
 
-                                if (currentStep == 1 &&
-                                    selectedProduct == null) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
+                              if (currentStep == 0) {
+                                if (selectedProduct == null ||
+                                    cashPrice <= 0) {
+                                  ScaffoldMessenger.of(context)
+                                      .showSnackBar(
                                     const SnackBar(
-                                      content: Text('Select a HONOR product.'),
+                                      content: Text(
+                                        'Select a HONOR product and valid price.',
+                                      ),
                                     ),
                                   );
                                   return;
                                 }
+                              }
 
+                              if (currentStep == 1) {
+                                if (customerPhoto == null ||
+                                    nidFrontPhoto == null ||
+                                    nidBackPhoto == null) {
+                                  ScaffoldMessenger.of(context)
+                                      .showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Please take all three photos.',
+                                      ),
+                                    ),
+                                  );
+                                  return;
+                                }
+                              }
+
+                              if (currentStep < 3) {
                                 setState(() => currentStep++);
                               } else {
                                 saveApplication();
@@ -611,7 +1028,9 @@ class _ApplicationPageState extends State<ApplicationPage> {
                               ),
                             )
                           : Text(
-                              currentStep == 3 ? 'Save Application' : 'Continue',
+                              currentStep == 3
+                                  ? 'Save Application'
+                                  : 'Continue',
                             ),
                     ),
                   ),
@@ -624,4 +1043,3 @@ class _ApplicationPageState extends State<ApplicationPage> {
     );
   }
 }
-
