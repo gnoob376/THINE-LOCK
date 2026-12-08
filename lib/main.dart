@@ -1068,6 +1068,141 @@ await loadProducts();
     ),
   ),
 ],
+                     
+if (currentStep == 2) ...[
+  const Text(
+    '2. Product Details & Installment',
+    style: TextStyle(
+      fontWeight: FontWeight.bold,
+      fontSize: 17,
+      color: Color(0xFF14233F),
+    ),
+  ),
+  const SizedBox(height: 12),
+
+  Text(
+    'Selected Model: ${selectedProduct?['modelName'] ?? ''}',
+    style: const TextStyle(fontWeight: FontWeight.bold),
+  ),
+  Text('RAM: ${selectedProduct?['ram'] ?? ''}'),
+  Text('Storage: ${selectedProduct?['storage'] ?? ''}'),
+  Text(
+    'Cash Price: ৳${cashPriceAmount().toStringAsFixed(0)}',
+  ),
+
+  const SizedBox(height: 16),
+
+  DropdownButtonFormField<int>(
+    value: selectedDuration,
+    decoration: const InputDecoration(
+      labelText: 'Installment Duration',
+      border: OutlineInputBorder(),
+    ),
+    items: const [
+      DropdownMenuItem(value: 3, child: Text('3 Months')),
+      DropdownMenuItem(value: 6, child: Text('6 Months')),
+    ],
+    onChanged: (value) {
+      refreshDialog(() {
+        selectedDuration = value ?? 3;
+      });
+    },
+  ),
+
+  const SizedBox(height: 12),
+
+  DropdownButtonFormField<int>(
+    value: selectedDownPercent,
+    decoration: const InputDecoration(
+      labelText: 'Down Payment',
+      border: OutlineInputBorder(),
+    ),
+    items: const [
+      DropdownMenuItem(value: 20, child: Text('20%')),
+      DropdownMenuItem(value: 30, child: Text('30%')),
+      DropdownMenuItem(value: 40, child: Text('40%')),
+      DropdownMenuItem(value: 50, child: Text('50%')),
+    ],
+    onChanged: (value) {
+      refreshDialog(() {
+        selectedDownPercent = value ?? 20;
+      });
+    },
+  ),
+
+  const SizedBox(height: 16),
+
+  const Text(
+    'Hire Purchase Summary',
+    style: TextStyle(
+      fontWeight: FontWeight.bold,
+      color: Color(0xFF14233F),
+    ),
+  ),
+  const SizedBox(height: 8),
+
+  Text('Phone Price: ৳${cashPriceAmount().toStringAsFixed(0)}'),
+  Text('Down Payment: ৳${downPaymentAmount().toStringAsFixed(0)}'),
+  Text('Loan Amount: ৳${loanAmount().toStringAsFixed(0)}'),
+  Text('Hire Purchase Fee: ৳${hirePurchaseFee().toStringAsFixed(0)}'),
+
+  const Divider(),
+
+  Text(
+    'Security Deposit (5%): ৳${securityDeposit().toStringAsFixed(0)}',
+  ),
+  Text(
+    'Initial Payment: ৳${(downPaymentAmount() + securityDeposit()).toStringAsFixed(0)}',
+    style: const TextStyle(fontWeight: FontWeight.bold),
+  ),
+
+  const Divider(),
+
+  const Text(
+    'Monthly Payment Schedule',
+    style: TextStyle(
+      fontWeight: FontWeight.bold,
+      color: Color(0xFF14233F),
+    ),
+  ),
+  const SizedBox(height: 8),
+
+  Text(
+    'Installment ${selectedDuration} months: '
+    '৳${((loanAmount() + hirePurchaseFee()) / selectedDuration).toStringAsFixed(0)} '
+    'per month before deposit adjustment',
+  ),
+  Text(
+    'First ${selectedDuration - 1} installment(s): '
+    '৳${((loanAmount() + hirePurchaseFee()) / selectedDuration).toStringAsFixed(0)} each',
+  ),
+  Text(
+    'Final Installment: ৳${finalInstallment().toStringAsFixed(0)}',
+    style: const TextStyle(
+      fontWeight: FontWeight.bold,
+      color: Colors.red,
+    ),
+  ),
+
+  const SizedBox(height: 16),
+
+  SizedBox(
+    width: double.infinity,
+    child: ElevatedButton(
+      onPressed: () {
+        refreshDialog(() {
+          down.text = downPaymentAmount().toStringAsFixed(0);
+          monthly.text = (
+            (loanAmount() + hirePurchaseFee()) / selectedDuration
+          ).toStringAsFixed(0);
+          currentStep = 3;
+        });
+      },
+      child: const Text('Continue to Customer Information'),
+    ),
+  ),
+],
+        
                     if (currentStep == 3) ...[
                     const Text(
                       '1. Customer Personal Information',
