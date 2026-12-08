@@ -2,6 +2,7 @@ import 'application_page.dart';
 import 'package:flutter/material.dart';
 import '../services/firebase_service.dart';
 import 'customer_page.dart';
+import 'product_page.dart';
 
 class DashboardPage extends StatefulWidget {
   final VoidCallback onLogout;
