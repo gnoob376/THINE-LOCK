@@ -1432,39 +1432,7 @@ Row(
                     const SizedBox(height: 8),
 
             
-                    const Text(
-                      '4. Device & Installment Information',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF14233F),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    _input(device, 'Device / Model'),
-                    _input(price, 'Total Price', number: true),
-                    _input(down, 'Down Payment', number: true),
-                    _input(monthly, 'Monthly Installment', number: true),
-
-                    const SizedBox(height: 12),
-
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: dueDate,
-                          firstDate: DateTime(2024),
-                          lastDate: DateTime(2100),
-                        );
-
-                        if (picked != null) {
-                          refreshDialog(() => dueDate = picked);
-                        }
-                      },
-                      icon: const Icon(Icons.calendar_month),
-                      label: Text(
-                        'First Due: ${DateFormat('dd MMM yyyy').format(dueDate)}',
-                    ),
+                    
                   ],
                   ],
                 ),
