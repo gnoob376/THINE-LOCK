@@ -245,10 +245,10 @@ class FirebaseService {
     final url = Uri.parse(
       '$_baseUrl/customers/${customer.id}',
     ).replace(
-      queryParameters: {
-        'updateMask.fieldPaths': customer.toMap().keys.toList(),
-      },
-    );
+  queryParametersAll: {
+    'updateMask.fieldPaths': customer.toMap().keys.toList(),
+  },
+);
 
     final response = await http.patch(
       url,
@@ -378,10 +378,10 @@ class FirebaseService {
     final url = Uri.parse(
       '$_baseUrl/products/$id',
     ).replace(
-      queryParameters: {
-        'updateMask.fieldPaths': fields.keys.toList(),
-      },
-    );
+  queryParametersAll: {
+    'updateMask.fieldPaths': fields.keys.toList(),
+  },
+);
 
     final response = await http.patch(
       url,
