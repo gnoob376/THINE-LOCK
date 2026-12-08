@@ -907,6 +907,7 @@ Future<void> addCustomer() async {
     List<Map<String, String>> products = [];
   Map<String, String>? selectedProduct;
   bool loadingProducts = false;
+  int currentStep = 1;
   String searchQuery = '';
   
   XFile? customerPhoto;
@@ -936,14 +937,104 @@ await loadProducts();
       return StatefulBuilder(
         builder: (context, refreshDialog) {
           return AlertDialog(
-            title: const Text('Customer Application'),
+            title: Text(
+  currentStep == 1
+      ? 'Step 1: Select HONOR Phone'
+      : currentStep == 2
+          ? 'Step 2: Product Details'
+          : 'Step 3: Customer KYC',
+),
             content: SizedBox(
               width: double.maxFinite,
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                  children: [ if (currentStep == 1) ...[
+  const Text(
+    'Select Your HONOR Phone',
+    style: TextStyle(
+      fontSize: 18,
+      fontWeight: FontWeight.bold,
+      color: Color(0xFF14233F),
+    ),
+  ),
+  const SizedBox(height: 12),
+
+  TextField(
+    decoration: const InputDecoration(
+      hintText: 'Search Phone Model',
+      prefixIcon: Icon(Icons.search),
+      border: OutlineInputBorder(),
+    ),
+    onChanged: (value) {
+      refreshDialog(() {
+        searchQuery = value;
+      });
+    },
+  ),
+
+  const SizedBox(height: 12),
+
+  if (loadingProducts)
+    const Center(child: CircularProgressIndicator())
+  else if (products.isEmpty)
+    const Text('No HONOR Products Added Yet')
+  else
+    ...products.where((product) {
+      return product['modelName']!
+          .toLowerCase()
+          .contains(searchQuery.toLowerCase());
+    }).map((product) {
+      final selected = selectedProduct?['id'] == product['id'];
+
+      return Card(
+        color: selected
+            ? const Color(0xFFE3F2FD)
+            : Colors.white,
+        child: ListTile(
+          title: Text(
+            product['modelName']!,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          subtitle: Text(
+            '${product['ram']} RAM | ${product['storage']}\n'
+            'Cash Price: ৳${product['cashPrice']}',
+          ),
+          trailing: Icon(
+            selected
+                ? Icons.check_circle
+                : Icons.radio_button_unchecked,
+            color: selected ? Colors.blue : Colors.grey,
+          ),
+          onTap: () {
+            refreshDialog(() {
+              selectedProduct = product;
+            });
+          },
+        ),
+      );
+    }),
+
+  const SizedBox(height: 16),
+
+  SizedBox(
+    width: double.infinity,
+    child: ElevatedButton(
+      onPressed: selectedProduct == null
+          ? null
+          : () {
+              refreshDialog(() {
+                device.text = selectedProduct!['modelName']!;
+                price.text = selectedProduct!['cashPrice']!;
+                currentStep = 2;
+              });
+            },
+      child: const Text('Continue'),
+    ),
+  ),
+],
+                    if (currentStep == 3) ...[
                     const Text(
                       '1. Customer Personal Information',
                       style: TextStyle(
@@ -1218,8 +1309,8 @@ Row(
                       icon: const Icon(Icons.calendar_month),
                       label: Text(
                         'First Due: ${DateFormat('dd MMM yyyy').format(dueDate)}',
-                      ),
                     ),
+                  ],
                   ],
                 ),
               ),
