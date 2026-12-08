@@ -254,7 +254,18 @@ static Future<String> addCustomer(Customer c) async {
         'device': {'stringValue': c.device},
         'price': {'stringValue': c.price.toString()},
         'downPayment': {'stringValue': c.downPayment.toString()},
-        'monthly': {'stringValue': c.monthly.toString()},
+        'installmentDuration': {
+  'stringValue': c.installmentDuration.toString(),
+},
+'securityDeposit': {
+  'stringValue': c.securityDeposit.toString(),
+},
+'hirePurchaseFee': {
+  'stringValue': c.hirePurchaseFee.toString(),
+},
+'finalInstallment': {
+  'stringValue': c.finalInstallment.toString(),
+},
         'nextDue': {'stringValue': c.nextDue.toIso8601String()},
         'nidNumber': {'stringValue': c.nidNumber},
         'birthDate': {'stringValue': c.birthDate},
