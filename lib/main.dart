@@ -350,7 +350,6 @@ static Future<Map<String, String?>> getCustomerPhotoPaths(
 
   return {
     'customerPhoto': data['customerPhoto'] as String?,
-    'nidPhoto': data['nidPhoto'] as String?,
     'nidFrontPhoto': data['nidFrontPhoto'] as String?,
     'nidBackPhoto': data['nidBackPhoto'] as String?,
   };
