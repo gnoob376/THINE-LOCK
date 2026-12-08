@@ -139,8 +139,14 @@ class _DashboardPageState extends State<DashboardPage> {
                 'HONOR Products',
                 Icons.phone_android,
                 blue,
-                () => showMessage('Product Management will be added next.'),
-              ),
+                () {
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (context) => const ProductPage(),
+    ),
+  );
+},
               managementCard(
                 'Create Application',
                 Icons.note_add,
