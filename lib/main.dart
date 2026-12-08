@@ -906,7 +906,11 @@ Future<void> addCustomer() async {
   final monthly = TextEditingController();
   
   XFile? customerPhoto;
-XFile? nidPhoto;
+  XFile? nidFrontPhoto;
+  XFile? nidBackPhoto;
+  
+  String gender = '';
+String serviceType = '';
 
   DateTime dueDate = DateTime.now().add(
     const Duration(days: 30),
@@ -1142,6 +1146,8 @@ Row(
 
                         nidNumber: nid.text.trim(),
                         birthDate: birthDate.text.trim(),
+                        gender: gender,
+                        serviceType: serviceType,
                         fatherName: father.text.trim(),
                         motherName: mother.text.trim(),
                         currentAddress: currentAddress.text.trim(),
@@ -1158,30 +1164,37 @@ Row(
                             nomineePermanentAddress.text.trim(),
                       ),
                                         );
+ String? customerPhotoPath;
+String? nidFrontPhotoPath;
+String? nidBackPhotoPath;
 
-                                        String? 
-                      customerPhotoPath;
-                    String? nidPhotoPath;
+if (customerPhoto != null) {
+  customerPhotoPath = await saveImagePermanently(
+    customerPhoto!,
+    '${customerId}_customer.jpg',
+  );
+}
 
-                    if (customerPhoto != null) {
-                      customerPhotoPath = await saveImagePermanently(
-                        customerPhoto!,
-                        '${customerId}_customer.jpg',
-                      );
-                    }
+if (nidFrontPhoto != null) {
+  nidFrontPhotoPath = await saveImagePermanently(
+    nidFrontPhoto!,
+    '${customerId}_nid_front.jpg',
+  );
+}
 
-                    if (nidPhoto != null) {
-                      nidPhotoPath = await saveImagePermanently(
-                        nidPhoto!,
-                        '${customerId}_nid.jpg',
-                      );
-                    }
+if (nidBackPhoto != null) {
+  nidBackPhotoPath = await saveImagePermanently(
+    nidBackPhoto!,
+    '${customerId}_nid_back.jpg',
+  );
+}
 
-                    await FirebaseService.saveCustomerPhotoPaths(
-                      customerId: customerId,
-                      customerPhotoPath: customerPhotoPath,
-                      nidPhotoPath: nidPhotoPath,
-                    );
+await FirebaseService.saveCustomerPhotoPaths(
+  customerId: customerId,
+  customerPhotoPath: customerPhotoPath,
+  nidFrontPhotoPath: nidFrontPhotoPath,
+  nidBackPhotoPath: nidBackPhotoPath,
+);
 
                     if (!mounted) return;
 
