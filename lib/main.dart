@@ -1489,6 +1489,7 @@ Row(
                 onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('Cancel'),
               ),
+              if (currentStep == 3)
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: navy,
