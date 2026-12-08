@@ -904,6 +904,40 @@ Future<void> addCustomer() async {
   final price = TextEditingController();
   final down = TextEditingController();
   final monthly = TextEditingController();
+  int selectedDuration = 3;
+int selectedDownPercent = 20;
+
+double cashPriceAmount() {
+  final value = selectedProduct?['cashPrice'] ?? '0';
+  final cleanValue = value.replaceAll(
+    RegExp(r'[^0-9.]'),
+    '',
+  );
+  return double.tryParse(cleanValue) ?? 0;
+}
+
+double downPaymentAmount() {
+  return cashPriceAmount() * selectedDownPercent / 100;
+}
+
+double loanAmount() {
+  return cashPriceAmount() - downPaymentAmount();
+}
+
+double hirePurchaseFee() {
+  final rate = selectedDuration == 3 ? 0.20 : 0.35;
+  return loanAmount() * rate;
+}
+
+double securityDeposit() {
+  return cashPriceAmount() * 0.05;
+}
+
+double finalInstallment() {
+  return (loanAmount() + hirePurchaseFee()) /
+      selectedDuration -
+      securityDeposit();
+}
     List<Map<String, String>> products = [];
   Map<String, String>? selectedProduct;
   bool loadingProducts = false;
