@@ -1419,19 +1419,35 @@ Row(
                     _input(currentAddress, 'Current Address'),
                     _input(permanentAddress, 'Permanent Address'),
                     _input(income, 'Monthly Income', number: true),
+                      
+const SizedBox(height: 16),
 
-                    const Divider(height: 28),
+Row(
+  children: [
+    Expanded(
+      child: OutlinedButton(
+        onPressed: () {
+          refreshDialog(() {
+            currentStep = 2;
+          });
+        },
+        child: const Text('Back'),
+      ),
+    ),
+    const SizedBox(width: 12),
+    Expanded(
+      child: ElevatedButton(
+        onPressed: () {
+          refreshDialog(() {
+            currentStep = 4;
+          });
+        },
+        child: const Text('Continue'),
+      ),
+    ),
+  ],
+),
 
-                    const Text(
-                      '3. Nominee Information',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF14233F),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-            
                     
                   ],
                   ],
