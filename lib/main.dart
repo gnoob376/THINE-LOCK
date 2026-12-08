@@ -366,6 +366,10 @@ static Future<void> updateCustomer(Customer c) async {
     '&updateMask.fieldPaths=price'
     '&updateMask.fieldPaths=downPayment'
     '&updateMask.fieldPaths=monthly'
+    '&updateMask.fieldPaths=installmentDuration'
+    '&updateMask.fieldPaths=securityDeposit'
+    '&updateMask.fieldPaths=hirePurchaseFee'
+    '&updateMask.fieldPaths=finalInstallment'
     '&updateMask.fieldPaths=nextDue'
     '&updateMask.fieldPaths=nidNumber'
     '&updateMask.fieldPaths=birthDate'
@@ -398,6 +402,18 @@ static Future<void> updateCustomer(Customer c) async {
         'price': {'stringValue': c.price.toString()},
         'downPayment': {'stringValue': c.downPayment.toString()},
         'monthly': {'stringValue': c.monthly.toString()},
+        'installmentDuration': {
+        'stringValue': c.installmentDuration.toString(),
+},
+        'securityDeposit': {
+        'stringValue': c.securityDeposit.toString(),
+},
+        'hirePurchaseFee': {
+        'stringValue': c.hirePurchaseFee.toString(),
+},
+        'finalInstallment': {
+        'stringValue': c.finalInstallment.toString(),
+},
         'nextDue': {'stringValue': c.nextDue.toIso8601String()},
         'nidNumber': {'stringValue': c.nidNumber},
         'birthDate': {'stringValue': c.birthDate},
