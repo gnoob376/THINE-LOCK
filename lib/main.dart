@@ -213,6 +213,17 @@ static Future<List<Customer>> getCustomers() async {
       price: double.tryParse(value('price')) ?? 0,
       downPayment: double.tryParse(value('downPayment')) ?? 0,
       monthly: double.tryParse(value('monthly')) ?? 0,
+      installmentDuration:
+    int.tryParse(value('installmentDuration')) ?? 3,
+
+securityDeposit:
+    double.tryParse(value('securityDeposit')) ?? 0,
+
+hirePurchaseFee:
+    double.tryParse(value('hirePurchaseFee')) ?? 0,
+
+finalInstallment:
+    double.tryParse(value('finalInstallment')) ?? 0,
       nextDue: DateTime.tryParse(value('nextDue')) ?? DateTime.now(),
 
       nidNumber: value('nidNumber'),
