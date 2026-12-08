@@ -111,56 +111,60 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
           ),
           const SizedBox(height: 12),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 1.35,
-            children: [
-              managementCard(
-                'Customers',
-                Icons.people,
-                blue,
-                () {
-                  setState(() => selectedIndex = 2);
-                },
-              ),
-              managementCard(
-                'Orders',
-                Icons.shopping_bag,
-                red,
-                () {
-                  setState(() => selectedIndex = 1);
-                },
-              ),
-              managementCard(
-                'HONOR Products',
-                Icons.phone_android,
-                blue,
-                () {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => const ProductPage(),
+          
+GridView.count(
+  crossAxisCount: 2,
+  shrinkWrap: true,
+  physics: const NeverScrollableScrollPhysics(),
+  crossAxisSpacing: 12,
+  mainAxisSpacing: 12,
+  childAspectRatio: 1.35,
+  children: [
+    managementCard(
+      'Customers',
+      Icons.people,
+      blue,
+      () {
+        setState(() => selectedIndex = 2);
+      },
     ),
-  );
-},
-              managementCard(
-                'Create Application',
-                Icons.note_add,
-                red,
-                () {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => const ApplicationPage(),
+    managementCard(
+      'Orders',
+      Icons.shopping_bag,
+      red,
+      () {
+        setState(() => selectedIndex = 1);
+      },
     ),
-  );
-},
-            ],
+    managementCard(
+      'HONOR Products',
+      Icons.phone_android,
+      blue,
+      () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const ProductPage(),
           ),
+        );
+      },
+    ),
+    managementCard(
+      'Create Application',
+      Icons.note_add,
+      red,
+      () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const ApplicationPage(),
+          ),
+        );
+      },
+    ),
+  ],
+),
+
           const SizedBox(height: 24),
           const Text(
             'THINE LOCK Admin Panel',
