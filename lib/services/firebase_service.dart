@@ -245,7 +245,7 @@ class FirebaseService {
     final url = Uri.parse(
       '$_baseUrl/customers/${customer.id}',
     ).replace(
-  queryParametersAll: {
+  queryParameters: {
     'updateMask.fieldPaths': customer.toMap().keys.toList(),
   },
 );
@@ -378,7 +378,7 @@ class FirebaseService {
     final url = Uri.parse(
       '$_baseUrl/products/$id',
     ).replace(
-  queryParametersAll: {
+  queryParameters: {
     'updateMask.fieldPaths': fields.keys.toList(),
   },
 );
