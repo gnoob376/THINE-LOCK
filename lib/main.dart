@@ -1431,21 +1431,7 @@ Row(
                     ),
                     const SizedBox(height: 8),
 
-                    _input(nomineeName, 'Nominee Full Name'),
-                    _input(nomineePhone, 'Nominee Phone', number: true),
-                    _input(nomineeNid, 'Nominee NID Number', number: true),
-                    _input(nomineeRelation, 'Relation with Customer'),
-                    _input(
-                      nomineeCurrentAddress,
-                      'Nominee Current Address',
-                    ),
-                    _input(
-                      nomineePermanentAddress,
-                      'Nominee Permanent Address',
-                    ),
-
-                    const Divider(height: 28),
-
+            
                     const Text(
                       '4. Device & Installment Information',
                       style: TextStyle(
