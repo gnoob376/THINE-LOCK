@@ -943,8 +943,78 @@ String serviceType = '';
                     _input(phone, 'Phone Number', number: true),
                     _input(nid, 'NID Number', number: true),
                     _input(birthDate, 'Date of Birth (DD-MM-YYYY)'),
+                    const SizedBox(height: 12),
+
+DropdownButtonFormField<String>(
+  value: gender.isEmpty ? null : gender,
+  decoration: const InputDecoration(
+    labelText: 'Gender',
+    border: OutlineInputBorder(),
+  ),
+  items: const [
+    DropdownMenuItem(
+      value: 'Male',
+      child: Text('Male'),
+    ),
+    DropdownMenuItem(
+      value: 'Female',
+      child: Text('Female'),
+    ),
+  ],
+  onChanged: (value) {
+    refreshDialog(() {
+      gender = value ?? '';
+    });
+  },
+),
+
+const SizedBox(height: 12),
                     _input(father, 'Father Name'),
                     _input(mother, 'Mother Name'),
+                    
+const SizedBox(height: 12),
+
+DropdownButtonFormField<String>(
+  value: serviceType.isEmpty ? null : serviceType,
+  isExpanded: true,
+  decoration: const InputDecoration(
+    labelText: 'Service Type',
+    border: OutlineInputBorder(),
+  ),
+  items: const [
+    'Accounts & Banking',
+    'Businessmen',
+    'Daily Labor',
+    'Driver',
+    'Farmer',
+    'Garments Factory Worker',
+    'Government Job',
+    'Healthcare Professionals',
+    'Hotel & Restaurant',
+    'Housewife',
+    'Licensed Professional',
+    'Private Job',
+    'Teacher',
+    'Sales and Marketing',
+    'Security & Defence',
+    'Self-employed Service',
+    'Shop Owner',
+    'Skilled Worker',
+  ].map((type) {
+    return DropdownMenuItem(
+      value: type,
+      child: Text(type),
+    );
+  }).toList(),
+  onChanged: (value) {
+    refreshDialog(() {
+      serviceType = value ?? '';
+    });
+  },
+),
+
+const SizedBox(height: 12),
+
                   
 const SizedBox(height: 12),
 const Text(
@@ -1320,8 +1390,72 @@ Future<void> editCustomer(Customer c) async {
                     _input(phone, 'Phone Number', number: true),
                     _input(nid, 'NID Number', number: true),
                     _input(birthDate, 'Date of Birth'),
+                    const SizedBox(height: 12),
+
+DropdownButtonFormField<String>(
+  value: gender.isEmpty ? null : gender,
+  decoration: const InputDecoration(
+    labelText: 'Gender',
+    border: OutlineInputBorder(),
+  ),
+  items: const [
+    DropdownMenuItem(value: 'Male', child: Text('Male')),
+    DropdownMenuItem(value: 'Female', child: Text('Female')),
+  ],
+  onChanged: (value) {
+    refreshDialog(() {
+      gender = value ?? '';
+    });
+  },
+),
+
+const SizedBox(height: 12),
                     _input(father, 'Father Name'),
                     _input(mother, 'Mother Name'),
+                    
+const SizedBox(height: 12),
+
+DropdownButtonFormField<String>(
+  value: serviceType.isEmpty ? null : serviceType,
+  isExpanded: true,
+  decoration: const InputDecoration(
+    labelText: 'Service Type',
+    border: OutlineInputBorder(),
+  ),
+  items: const [
+    'Accounts & Banking',
+    'Businessmen',
+    'Daily Labor',
+    'Driver',
+    'Farmer',
+    'Garments Factory Worker',
+    'Government Job',
+    'Healthcare Professionals',
+    'Hotel & Restaurant',
+    'Housewife',
+    'Licensed Professional',
+    'Private Job',
+    'Teacher',
+    'Sales and Marketing',
+    'Security & Defence',
+    'Self-employed Service',
+    'Shop Owner',
+    'Skilled Worker',
+  ].map((type) {
+    return DropdownMenuItem(
+      value: type,
+      child: Text(type),
+    );
+  }).toList(),
+  onChanged: (value) {
+    refreshDialog(() {
+      serviceType = value ?? '';
+    });
+  },
+),
+
+const SizedBox(height: 12),
+
 
                     const Divider(height: 28),
 
@@ -1643,6 +1777,8 @@ void customerDetails(Customer c) {
                 detailRow('Phone Number', c.phone),
                 detailRow('NID Number', c.nidNumber),
                 detailRow('Date of Birth', c.birthDate),
+                detailRow('Gender', c.gender),
+                detailRow('Service Type', c.serviceType),
                 detailRow('Father Name', c.fatherName),
                 detailRow('Mother Name', c.motherName),
 
