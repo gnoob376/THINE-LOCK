@@ -560,6 +560,10 @@ class Customer {
     required this.downPayment,
     required this.monthly,
     required this.nextDue,
+    this.installmentDuration = 3,
+    this.securityDeposit = 0,
+    this.hirePurchaseFee = 0,
+    this.finalInstallment = 0,
     this.nidNumber = '',
     this.birthDate = '',
     this.gender = '',
@@ -585,6 +589,10 @@ class Customer {
   final double downPayment;
   final double monthly;
   final DateTime nextDue;
+  final int installmentDuration;
+  final double securityDeposit;
+  final double hirePurchaseFee;
+  final double finalInstallment;
 
   final String nidNumber;
   final String birthDate;
