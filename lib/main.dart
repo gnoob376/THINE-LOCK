@@ -1544,6 +1544,10 @@ Row(
                         price: p,
                         downPayment: d,
                         monthly: m,
+                        installmentDuration: selectedDuration,
+                        securityDeposit: securityDeposit(),
+                        hirePurchaseFee: hirePurchaseFee(),
+                        finalInstallment: finalInstallment(),
                         nextDue: dueDate,
 
                         nidNumber: nid.text.trim(),
