@@ -1567,7 +1567,8 @@ void customerDetails(Customer c) {
     }
 
     final customerPath = snapshot.data!['customerPhoto'];
-    final nidPath = snapshot.data!['nidPhoto'];
+    final nidFrontPath = snapshot.data!['nidFrontPhoto'];
+    final nidBackPath = snapshot.data!['nidBackPhoto'];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1588,15 +1589,31 @@ void customerDetails(Customer c) {
           const SizedBox(height: 16),
         ],
 
-        if (nidPath != null &&
-            File(nidPath).existsSync()) ...[
+        if (nidFrontPath != null &&
+            File(nidFrontPath).existsSync()) ...[
           const Text(
-            'NID Photo',
+            'NID Front Photo',
             style: TextStyle(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           Image.file(
-            File(nidPath),
+            File(nidFrontPath),
+            height: 150,
+            width: 220,
+            fit: BoxFit.contain,
+          ),
+          const SizedBox(height: 16),
+        ],
+
+        if (nidBackPath != null &&
+            File(nidBackPath).existsSync()) ...[
+          const Text(
+            'NID Back Photo',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Image.file(
+            File(nidBackPath),
             height: 150,
             width: 220,
             fit: BoxFit.contain,
@@ -1609,6 +1626,7 @@ void customerDetails(Customer c) {
     );
   },
 ),
+
                 const Text(
                   'Customer Personal Information',
                   style: TextStyle(
