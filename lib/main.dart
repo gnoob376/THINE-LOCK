@@ -904,6 +904,10 @@ Future<void> addCustomer() async {
   final price = TextEditingController();
   final down = TextEditingController();
   final monthly = TextEditingController();
+    List<Map<String, String>> products = [];
+  Map<String, String>? selectedProduct;
+  bool loadingProducts = false;
+  String searchQuery = '';
   
   XFile? customerPhoto;
   XFile? nidFrontPhoto;
@@ -911,11 +915,21 @@ Future<void> addCustomer() async {
   
   String gender = '';
 String serviceType = '';
+  Future<void> loadProducts() async {
+    loadingProducts = true;
 
+    try {
+      products = await FirebaseService.getProducts();
+    } catch (e) {
+      products = [];
+    }
+
+    loadingProducts = false;
+  }
   DateTime dueDate = DateTime.now().add(
     const Duration(days: 30),
   );
-
+await loadProducts();
   await showDialog(
     context: context,
     builder: (dialogContext) {
