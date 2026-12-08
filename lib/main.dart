@@ -984,23 +984,25 @@ Row(
 ),
 const Divider(height: 28),
 const Text(
-  '5. NID Photo',
+  '5. NID Front Photo',
   style: TextStyle(fontWeight: FontWeight.bold),
 ),
-if (nidPhoto != null)
+
+if (nidFrontPhoto != null)
   Image.file(
-    File(nidPhoto!.path),
+    File(nidFrontPhoto!.path),
     height: 120,
     width: 180,
-    fit: BoxFit.cover,
+    fit: BoxFit.contain,
   ),
+
 Row(
   children: [
     TextButton.icon(
       onPressed: () async {
         final image = await pickCustomerImage(fromCamera: true);
         if (image != null) {
-          refreshDialog(() => nidPhoto = image);
+          refreshDialog(() => nidFrontPhoto = image);
         }
       },
       icon: const Icon(Icons.camera_alt),
@@ -1010,7 +1012,47 @@ Row(
       onPressed: () async {
         final image = await pickCustomerImage(fromCamera: false);
         if (image != null) {
-          refreshDialog(() => nidPhoto = image);
+          refreshDialog(() => nidFrontPhoto = image);
+        }
+      },
+      icon: const Icon(Icons.photo),
+      label: const Text('Gallery'),
+    ),
+  ],
+),
+
+const Divider(height: 20),
+
+const Text(
+  '6. NID Back Photo',
+  style: TextStyle(fontWeight: FontWeight.bold),
+),
+
+if (nidBackPhoto != null)
+  Image.file(
+    File(nidBackPhoto!.path),
+    height: 120,
+    width: 180,
+    fit: BoxFit.contain,
+  ),
+
+Row(
+  children: [
+    TextButton.icon(
+      onPressed: () async {
+        final image = await pickCustomerImage(fromCamera: true);
+        if (image != null) {
+          refreshDialog(() => nidBackPhoto = image);
+        }
+      },
+      icon: const Icon(Icons.camera_alt),
+      label: const Text('Camera'),
+    ),
+    TextButton.icon(
+      onPressed: () async {
+        final image = await pickCustomerImage(fromCamera: false);
+        if (image != null) {
+          refreshDialog(() => nidBackPhoto = image);
         }
       },
       icon: const Icon(Icons.photo),
