@@ -144,8 +144,14 @@ class _DashboardPageState extends State<DashboardPage> {
                 'Create Application',
                 Icons.note_add,
                 red,
-                () => showMessage('Application Form will be added next.'),
-              ),
+                () {
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (context) => const ApplicationPage(),
+    ),
+  );
+},
             ],
           ),
           const SizedBox(height: 24),
