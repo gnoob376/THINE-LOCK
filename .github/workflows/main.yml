@@ -25,23 +25,25 @@ jobs:
           echo "Source files found."
           grep -n "LoginPage" lib/main.dart
 
-      - uses: actions/setup-java@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: subosito/flutter-action@v2
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
 
       - name: Generate Android project
         run: flutter create --platforms=android .
 
-      
       - name: Add Android Permissions
         run: |
           python3 - <<'PY'
           from pathlib import Path
+
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
 
@@ -52,21 +54,45 @@ jobs:
 
           for permission in permissions:
               if permission.strip() not in s:
-                  s = s.replace("<application", permission + "    <application", 1)
+                  s = s.replace(
+                      "<application",
+                      permission + "    <application",
+                      1
+                  )
 
           p.write_text(s)
           PY
+
           grep "android.permission" android/app/src/main/AndroidManifest.xml
-          
-      - name: Disable Release Lint Check
+
+      - name: Set Android SDK 36 and Disable Release Lint Check
         run: |
           python3 - <<'PY'
+          import re
           from pathlib import Path
 
           p = Path("android/app/build.gradle.kts")
+
           if p.exists():
               s = p.read_text()
-              s += """
+              s, count = re.subn(
+                  r'(?m)^(\s*)compileSdk\s*=\s*flutter\.compileSdkVersion\s*$',
+                  r'\1compileSdk = 36',
+                  s
+              )
+          else:
+              p = Path("android/app/build.gradle")
+              s = p.read_text()
+              s, count = re.subn(
+                  r'(?m)^(\s*)compileSdkVersion\s+flutter\.compileSdkVersion\s*$',
+                  r'\1compileSdkVersion 36',
+                  s
+              )
+
+          if count == 0:
+              raise Exception("Could not update compileSdk to 36")
+
+          s += """
 
           android {
               lint {
@@ -74,21 +100,10 @@ jobs:
               }
           }
           """
-              p.write_text(s)
-          else:
-              p = Path("android/app/build.gradle")
-              s = p.read_text()
-              s += """
 
-          android {
-              lint {
-                  checkReleaseBuilds false
-              }
-          }
-          """
-              p.write_text(s)
+          p.write_text(s)
+          print("Android compileSdk updated to 36")
           PY
-
 
       - name: Install packages
         run: flutter pub get
