@@ -38,61 +38,77 @@ jobs:
 
       - name: Generate Android project
         run: flutter create --platforms=android .
+
       - name: Install packages
-        run: flutter pub get 
-      
+        run: flutter pub get
+
       - name: Force Android Compile SDK 36
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
 
-          files = list(Path("android").rglob("build.gradle")) + list(Path("android").rglob("build.gradle.kts"))
+          app_files = list(Path("android").rglob("build.gradle")) + list(Path("android").rglob("build.gradle.kts"))
 
           pub_cache = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
-          if pub_cache.exists():
-              files += list(pub_cache.glob("file_picker-*/android/build.gradle"))
-              files += list(pub_cache.glob("file_picker-*/android/build.gradle.kts"))
+          plugin_files = list(pub_cache.glob("file_picker-*/android/build.gradle*"))
 
-          updated = []
+          if not plugin_files:
+              raise Exception("file_picker Gradle file not found")
 
-          for p in files:
+          targets = app_files + plugin_files
+
+          for p in targets:
               s = p.read_text()
 
-              s, c1 = re.subn(
-                  r'compileSdk\s*=\s*flutter\.compileSdkVersion',
-                  'compileSdk = 36',
-                  s
-              )
-              s, c2 = re.subn(
-                  r'compileSdkVersion\s+flutter\.compileSdkVersion',
-                  'compileSdkVersion 36',
-                  s
-              )
-              s, c3 = re.subn(
-                  r'compileSdk\s*=\s*34',
-                  'compileSdk = 36',
-                  s
-              )
-              s, c4 = re.subn(
-                  r'compileSdkVersion\s+34',
-                  'compileSdkVersion 36',
+              s, count = re.subn(
+                  r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)(?:flutter\.compileSdkVersion|\d+)',
+                  r'\g<1>36',
                   s
               )
 
-              if c1 + c2 + c3 + c4 > 0:
+              if count:
                   p.write_text(s)
-                  updated.append(str(p))
 
-          print("Updated Gradle files:", updated)
+              if "file_picker-" in str(p):
+                  if not re.search(
+                      r'compileSdk(?:Version)?\s*(?:=\s*)?36',
+                      s
+                  ):
+                      raise Exception(
+                          "Could not set file_picker Compile SDK 36: " + str(p)
+                      )
 
-          if not any("file_picker-" in x for x in updated):
-              raise Exception("file_picker Gradle file was not updated")
+              print("Checked:", p, "Updated:", count)
+
+          print("Compile SDK verification completed.")
+          PY
+
+      - name: Add Android Permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+
+          permissions = [
+              '    <uses-permission android:name="android.permission.INTERNET" />\n',
+              '    <uses-permission android:name="android.permission.CAMERA" />\n',
+          ]
+
+          for permission in permissions:
+              if permission.strip() not in s:
+                  s = s.replace(
+                      "<application",
+                      permission + "    <application",
+                      1
+                  )
+
+          p.write_text(s)
           PY
 
           grep "android.permission" android/app/src/main/AndroidManifest.xml
-
-    
 
       - name: Build release APK
         run: flutter build apk --release
