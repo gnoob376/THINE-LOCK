@@ -227,6 +227,26 @@ class _ApplicationPageState extends State<ApplicationPage> {
     );
   }
 }
+  Future<String> savePhotoPermanently(
+  XFile? photo,
+  String fileName,
+) async {
+  if (photo == null) return '';
+
+  final directory = await getApplicationDocumentsDirectory();
+
+  final photoDirectory = Directory(
+    '${directory.path}/customer_photos',
+  );
+
+  await photoDirectory.create(recursive: true);
+
+  final savedFile = await File(photo.path).copy(
+    '${photoDirectory.path}/${DateTime.now().millisecondsSinceEpoch}_$fileName',
+  );
+
+  return savedFile.path;
+}
   Future<void> loadPhoto(String type) async {
     if (isTakingPhoto) return;
 
@@ -807,6 +827,68 @@ class _ApplicationPageState extends State<ApplicationPage> {
           monthlyIncome,
           keyboardType: TextInputType.number,
         ),
+        const SizedBox(height: 10),
+
+sectionTitle('Bank/Bkash (Optional)'),
+
+Container(
+  width: double.infinity,
+  padding: const EdgeInsets.all(12),
+  decoration: BoxDecoration(
+    border: Border.all(color: Colors.grey.shade400),
+    borderRadius: BorderRadius.circular(12),
+  ),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text(
+        'Upload Bank/Bkash PDF (Optional)',
+        style: TextStyle(fontWeight: FontWeight.bold),
+      ),
+      const SizedBox(height: 10),
+      if (bankBikashPdfName != null)
+        Row(
+          children: [
+            const Icon(Icons.picture_as_pdf, color: red),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                bankBikashPdfName!,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            IconButton(
+              onPressed: () {
+                setState(() {
+                  bankBikashPdfPath = null;
+                  bankBikashPdfName = null;
+                });
+              },
+              icon: const Icon(Icons.delete, color: red),
+            ),
+          ],
+        )
+      else
+        const Text(
+          'No PDF selected',
+          style: TextStyle(color: Colors.grey),
+        ),
+      const SizedBox(height: 8),
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: pickBankBikashPdf,
+          icon: const Icon(Icons.upload_file),
+          label: Text(
+            bankBikashPdfName == null
+                ? 'Choose PDF'
+                : 'Change PDF',
+          ),
+        ),
+      ),
+    ],
+  ),
+),
       ],
     );
   }
@@ -833,8 +915,46 @@ class _ApplicationPageState extends State<ApplicationPage> {
         ),
 
         inputField('Nominee NID', nomineeNid),
+        const SizedBox(height: 8),
 
-        inputField('Relationship', nomineeRelation),
+sectionTitle('Nominee NID Photos'),
+
+photoTile(
+  '1. Nominee NID - Front Side',
+  nomineeNidFrontPhoto,
+  () => loadPhoto('nomineeFront'),
+),
+
+photoTile(
+  '2. Nominee NID - Back Side',
+  nomineeNidBackPhoto,
+  () => loadPhoto('nomineeBack'),
+),
+
+        dropdownField<String>(
+  label: 'Relationship',
+  value: nomineeRelation.text.isEmpty
+      ? null
+      : nomineeRelation.text,
+  items: const [
+    DropdownMenuItem(value: 'Father', child: Text('Father')),
+    DropdownMenuItem(value: 'Mother', child: Text('Mother')),
+    DropdownMenuItem(value: 'Sister', child: Text('Sister')),
+    DropdownMenuItem(value: 'Brother', child: Text('Brother')),
+    DropdownMenuItem(value: 'Son', child: Text('Son')),
+    DropdownMenuItem(value: 'Daughter', child: Text('Daughter')),
+    DropdownMenuItem(value: 'Husband', child: Text('Husband')),
+    DropdownMenuItem(value: 'Wife', child: Text('Wife')),
+    DropdownMenuItem(value: 'Cousin', child: Text('Cousin')),
+    DropdownMenuItem(value: 'Uncle', child: Text('Uncle')),
+    DropdownMenuItem(value: 'Relatives', child: Text('Relatives')),
+    DropdownMenuItem(value: 'Friend', child: Text('Friend')),
+    DropdownMenuItem(value: 'Colleague', child: Text('Colleague')),
+  ],
+  onChanged: (value) {
+    setState(() => nomineeRelation.text = value ?? '');
+  },
+),
 
         inputField(
           'Nominee Current Address',
@@ -877,7 +997,17 @@ class _ApplicationPageState extends State<ApplicationPage> {
     setState(() => isSaving = true);
 
     try {
-      final customer = Customer(
+  final savedNomineeFront = await savePhotoPermanently(
+    nomineeNidFrontPhoto,
+    'nominee_nid_front.jpg',
+  );
+
+  final savedNomineeBack = await savePhotoPermanently(
+    nomineeNidBackPhoto,
+    'nominee_nid_back.jpg',
+  );
+
+  final customer = Customer(
         name: name.text.trim(),
         phone: phone.text.trim(),
         device: selectedProduct?['modelName'] ?? '',
@@ -898,6 +1028,9 @@ class _ApplicationPageState extends State<ApplicationPage> {
         currentAddress: currentAddress.text.trim(),
         permanentAddress: permanentAddress.text.trim(),
         monthlyIncome: monthlyIncome.text.trim(),
+        bankBikashPdfPath: bankBikashPdfPath ?? '',
+        nomineeNidFrontPhotoPath: savedNomineeFront,
+        nomineeNidBackPhotoPath: savedNomineeBack,
         nomineeName: nomineeName.text.trim(),
         nomineePhone: nomineePhone.text.trim(),
         nomineeNid: nomineeNid.text.trim(),
