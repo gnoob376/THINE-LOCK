@@ -38,6 +38,37 @@ jobs:
 
       - name: Generate Android project
         run: flutter create --platforms=android .
+        
+      - name: Force Android Compile SDK 36
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("android/app/build.gradle.kts")
+
+          if p.exists():
+              s = p.read_text()
+              s, count = re.subn(
+                  r'compileSdk\s*=\s*flutter\.compileSdkVersion',
+                  'compileSdk = 36',
+                  s
+              )
+          else:
+              p = Path("android/app/build.gradle")
+              s = p.read_text()
+              s, count = re.subn(
+                  r'compileSdkVersion\s+flutter\.compileSdkVersion',
+                  'compileSdkVersion 36',
+                  s
+              )
+
+          if count == 0:
+              raise Exception("compileSdk line not found")
+
+          p.write_text(s)
+          print("compileSdk is now 36")
+          PY
 
       - name: Add Android Permissions
         run: |
