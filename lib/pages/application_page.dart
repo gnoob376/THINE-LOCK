@@ -9,6 +9,8 @@ import 'package:intl/intl.dart';
 
 import '../models/customer.dart';
 import '../services/firebase_service.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:path_provider/path_provider.dart';
 
 class ApplicationPage extends StatefulWidget {
   const ApplicationPage({super.key});
@@ -39,6 +41,11 @@ class _ApplicationPageState extends State<ApplicationPage> {
   XFile? customerPhoto;
   XFile? nidFrontPhoto;
   XFile? nidBackPhoto;
+  XFile? nomineeNidFrontPhoto;
+  XFile? nomineeNidBackPhoto;
+
+  String? bankBikashPdfPath;
+  String? bankBikashPdfName;
 
   final name = TextEditingController();
   final phone = TextEditingController();
