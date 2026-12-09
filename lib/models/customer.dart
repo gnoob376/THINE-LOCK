@@ -62,6 +62,9 @@ class Customer {
     this.nomineeRelation = '',
     this.nomineeCurrentAddress = '',
     this.nomineePermanentAddress = '',
+    this.bankBikashPdfPath = '',
+    this.nomineeNidFrontPhotoPath = '',
+    this.nomineeNidBackPhotoPath = '',
   });
 
   double get balance {
@@ -103,6 +106,12 @@ class Customer {
           map['permanentAddress']?.toString() ?? '',
       monthlyIncome: map['monthlyIncome']?.toString() ?? '',
       bankBikash: map['bankBikash']?.toString() ?? '',
+      bankBikashPdfPath:
+      map['bankBikashPdfPath']?.toString() ?? '',
+      nomineeNidFrontPhotoPath:
+      map['nomineeNidFrontPhotoPath']?.toString() ?? '',
+      nomineeNidBackPhotoPath:
+      map['nomineeNidBackPhotoPath']?.toString() ?? '',
       nomineeName: map['nomineeName']?.toString() ?? '',
       nomineePhone: map['nomineePhone']?.toString() ?? '',
       nomineeNid: map['nomineeNid']?.toString() ?? '',
@@ -138,6 +147,9 @@ class Customer {
       'permanentAddress': permanentAddress,
       'monthlyIncome': monthlyIncome,
       'bankBikash': bankBikash,
+      'bankBikashPdfPath': bankBikashPdfPath,
+      'nomineeNidFrontPhotoPath': nomineeNidFrontPhotoPath,
+      'nomineeNidBackPhotoPath': nomineeNidBackPhotoPath,
       'nomineeName': nomineeName,
       'nomineePhone': nomineePhone,
       'nomineeNid': nomineeNid,
