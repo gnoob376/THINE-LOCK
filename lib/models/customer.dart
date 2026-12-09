@@ -29,7 +29,10 @@ class Customer {
   final String nomineeRelation;
   final String nomineeCurrentAddress;
   final String nomineePermanentAddress;
-
+  final String bankBikashPdfPath;
+  final String nomineeNidFrontPhotoPath;
+  final String nomineeNidBackPhotoPath;
+  
   const Customer({
     this.id = '',
     this.name = '',
