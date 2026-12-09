@@ -1,4 +1,3 @@
-
 class Customer {
   final String id;
   final String name;
@@ -22,6 +21,7 @@ class Customer {
   final String currentAddress;
   final String permanentAddress;
   final String monthlyIncome;
+  final String bankBikash;
 
   final String nomineeName;
   final String nomineePhone;
@@ -52,6 +52,7 @@ class Customer {
     this.currentAddress = '',
     this.permanentAddress = '',
     this.monthlyIncome = '',
+    this.bankBikash = '',
     this.nomineeName = '',
     this.nomineePhone = '',
     this.nomineeNid = '',
@@ -98,6 +99,7 @@ class Customer {
       permanentAddress:
           map['permanentAddress']?.toString() ?? '',
       monthlyIncome: map['monthlyIncome']?.toString() ?? '',
+      bankBikash: map['bankBikash']?.toString() ?? '',
       nomineeName: map['nomineeName']?.toString() ?? '',
       nomineePhone: map['nomineePhone']?.toString() ?? '',
       nomineeNid: map['nomineeNid']?.toString() ?? '',
@@ -132,6 +134,7 @@ class Customer {
       'currentAddress': currentAddress,
       'permanentAddress': permanentAddress,
       'monthlyIncome': monthlyIncome,
+      'bankBikash': bankBikash,
       'nomineeName': nomineeName,
       'nomineePhone': nomineePhone,
       'nomineeNid': nomineeNid,
