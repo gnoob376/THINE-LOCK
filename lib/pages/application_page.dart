@@ -180,7 +180,53 @@ class _ApplicationPageState extends State<ApplicationPage> {
 
     return DateTime(year, month, day);
   }
+    Future<void> pickBankBikashPdf() async {
+  try {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf'],
+    );
 
+    if (result == null || result.files.single.path == null) {
+      return;
+    }
+
+    final selectedFile = File(result.files.single.path!);
+    final directory = await getApplicationDocumentsDirectory();
+
+    final saveDirectory = Directory(
+      '${directory.path}/bank_bikash_documents',
+    );
+
+    await saveDirectory.create(recursive: true);
+
+    final fileName =
+        '${DateTime.now().millisecondsSinceEpoch}_${result.files.single.name}';
+
+    final savedFile = await selectedFile.copy(
+      '${saveDirectory.path}/$fileName',
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      bankBikashPdfPath = savedFile.path;
+      bankBikashPdfName = result.files.single.name;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Bank/Bkash PDF saved on this phone.'),
+      ),
+    );
+  } catch (e) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('PDF upload failed: $e')),
+    );
+  }
+}
   Future<void> loadPhoto(String type) async {
     if (isTakingPhoto) return;
 
@@ -213,12 +259,16 @@ class _ApplicationPageState extends State<ApplicationPage> {
 
       setState(() {
         if (type == 'customer') {
-          customerPhoto = file;
-        } else if (type == 'front') {
-          nidFrontPhoto = file;
-        } else {
-          nidBackPhoto = file;
-        }
+  customerPhoto = file;
+} else if (type == 'front') {
+  nidFrontPhoto = file;
+} else if (type == 'back') {
+  nidBackPhoto = file;
+} else if (type == 'nomineeFront') {
+  nomineeNidFrontPhoto = file;
+} else if (type == 'nomineeBack') {
+  nomineeNidBackPhoto = file;
+}
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
